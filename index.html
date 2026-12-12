@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LiftLog">
+<meta name="theme-color" content="#15171c">
+<title>LiftLog</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="claude:search" content="LiftLog: Trainingstagebuch fürs Gym als iPhone-Web-App mit eigenem Login pro Person und täglichem Körpergewicht. Man trägt pro Übung Gewicht und Wiederholungen je Satz ein, sieht offene Sätze, Fortschritt, Volumen und Gym-Streak, und verwaltet gemeinsame Trainingspläne. Daten werden online gesichert. Dunkles, sportliches Design, ähnlich einer Workout-Logbuch-App.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#15171c;--card:#1f2229;--line:#2e323b;--ink:#f2f0ea;--mute:#9a9ea8;--acc:#ff5a36;--ok:#7bd88f}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom))}
+h1,h2,h3,.big{font-family:"Barlow Condensed",system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
+main{max-width:640px;margin:0 auto;padding:0 16px}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+input,textarea{font:600 17px/1 Inter,system-ui,sans-serif;color:var(--ink);background:#14161b;border:1px solid var(--line);border-radius:10px;height:44px;padding:0 10px;width:100%;text-align:center}
+input::placeholder,textarea::placeholder{color:var(--ink);opacity:.3;font-weight:500}
+input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;padding:12px 0 0;font-size:14px}
+.top b{font-weight:600;color:var(--acc)}
+.sync{color:var(--mute);display:flex;align-items:center;gap:6px}
+.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.sync.ok::before{background:var(--ok)}
+.sync.sync::before{background:#f5c451}
+.sync.offline::before,.sync.err::before{background:#ff8a70}
+.hero{padding:14px 0 14px}
+.eye{color:var(--mute);font-size:14px}
+.hero h1{font-size:46px;margin:4px 0 14px}
+.bar{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:6px;transition:width .3s}
+.barlab{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0 18px}
+.stat{background:var(--card);border-radius:12px;padding:10px 8px;text-align:center}
+.stat .big{font-size:26px}
+.stat small{display:block;color:var(--mute);font-size:13px}
+.stat.fire .big{color:var(--acc)}
+</style>
+
+<main id="app"><section class="hero"><h1>LiftLog</h1><div class="eye">Lädt …</div></section></main>
+
+<style>
+.login{min-height:calc(100vh - 40px);display:flex;flex-direction:column;justify-content:center;padding:24px 0}
+.mark{width:64px;height:64px;border-radius:18px;background:var(--acc);display:grid;place-items:center;font:700 30px "Barlow Condensed",sans-serif;color:#fff;margin-bottom:22px}
+.login h1{font-size:52px}
+.login .sub{color:var(--mute);margin:6px 0 28px}
+.login label{display:block;font-size:13px;color:var(--mute);margin:14px 0 6px}
+.login input{text-align:left;height:52px;padding:0 14px;font-weight:500}
+.login .btn{margin-top:22px}
+.demo{background:var(--card);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--mute);margin-top:6px}
+</style>
+
+<style>
+.ex{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;border:1px solid transparent}
+.ex.done{border-color:#2f5a3a}
+.exh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.exh h3{font-size:24px}
+.soll{color:var(--mute);font-size:14px;white-space:nowrap}
+.last{color:var(--mute);font-size:14px;margin:2px 0 10px}
+.row{display:grid;grid-template-columns:28px minmax(0,1fr) 14px minmax(0,1fr) 44px;gap:8px;align-items:center;margin-top:8px}
+.row .n{color:var(--mute);font-size:15px;text-align:center}
+.row.logged .n{color:var(--ok)}
+.row span.x{color:var(--mute);text-align:center}
+.lab{display:grid;grid-template-columns:28px minmax(0,1fr) 14px minmax(0,1fr) 44px;gap:8px;font-size:13px;color:var(--mute);text-align:center}
+.ok{height:44px;border-radius:10px;background:var(--acc);color:#fff;font-size:20px;font-weight:700}
+.del{height:44px;border-radius:10px;background:transparent;color:var(--mute);font-size:18px}
+.add{margin-top:10px;background:transparent;color:var(--mute);font-size:14px;padding:8px 0}
+.finish,.btn{width:100%;height:54px;border-radius:14px;background:var(--acc);color:#fff;font-weight:600;font-size:17px;margin:8px 0 24px}
+.finish:disabled,.btn:disabled{opacity:.35}
+.finish.warn{background:#b8321b}
+.btn.sec{background:var(--line);color:var(--ink)}
+.note{font-size:13px;color:var(--mute);margin:-4px 0 12px}
+.banner{background:#2a2e37;border-left:4px solid var(--ok);border-radius:12px;padding:12px 14px;font-size:15px;margin-bottom:14px}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:600px;margin:0 auto;background:#2a2e37;border-radius:12px;padding:12px 14px;font-size:15px;box-shadow:0 8px 24px #0008;z-index:9}
+.sess{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px}
+.sess h3{font-size:22px}
+.sess .eye{margin-bottom:8px}
+.line{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.line b{font-weight:600}
+.line span{color:var(--mute);text-align:right}
+.sum{font-size:14px;color:var(--mute);margin-top:8px}
+</style>
+
+<style>
+.plan{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;border:1px solid transparent}
+.plan.act{border-color:var(--acc)}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ph h3{font-size:24px}
+.chip{font-size:12px;font-weight:600;padding:4px 9px;border-radius:20px;background:var(--line);color:var(--mute);white-space:nowrap}
+.chip.a{background:var(--acc);color:#fff}
+.chip.d{background:#2f5a3a;color:var(--ok)}
+.plan .bar{height:8px;margin:10px 0 4px}
+.plan details{margin-top:8px}
+.plan summary{color:var(--mute);font-size:14px;cursor:pointer;padding:6px 0}
+.day{margin-top:10px}
+.day b{font-family:"Barlow Condensed",sans-serif;font-size:19px}
+.day div{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:3px 0;border-top:1px solid var(--line)}
+.day span{color:var(--mute);white-space:nowrap}
+.plan .btn{height:46px;font-size:15px;margin:12px 0 0}
+.form{background:var(--card);border-radius:16px;padding:14px;margin:18px 0 24px}
+.form h2{font-size:28px;margin-bottom:6px}
+.form label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
+.form input{text-align:left}
+.form textarea{height:200px;padding:10px;text-align:left;font:400 15px/1.45 Inter,system-ui,sans-serif;resize:vertical}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:8px}
+.file{display:block;text-align:center;border:1px dashed var(--line);border-radius:10px;padding:12px;color:var(--mute);font-size:14px;margin-top:10px;cursor:pointer}
+.file input{display:none}
+.err{color:#ff8a70;font-size:14px;margin-top:10px}
+.push{margin-top:10px}
+.hlist{background:var(--card);border-radius:16px;overflow:hidden;margin-bottom:24px}
+.hrow{display:grid;grid-template-columns:56px minmax(0,1fr) 20px;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;padding:12px 14px;border-top:1px solid var(--line);min-height:64px}
+.hrow:first-child{border-top:0}
+.hrow:active{background:#262a32}
+.hdate{display:flex;flex-direction:column;align-items:center;line-height:1.15}
+.hdate b{font:700 20px "Barlow Condensed",sans-serif;color:var(--acc)}
+.hdate small,.hmid small{color:var(--mute);font-size:13px}
+.hmid{display:flex;flex-direction:column;line-height:1.3}
+.hmid b{font-weight:600;font-size:16px}
+.hgo{color:var(--mute);font-size:24px;text-align:right}
+.back{background:transparent;color:var(--acc);font-weight:600;font-size:16px;padding:14px 0 0;min-height:44px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:16px}
+.srow span{color:var(--mute)}
+.srow b{font-weight:600;text-align:right}
+.vol{background:var(--card);border-radius:16px;padding:16px;text-align:center;margin:4px 0 24px;border:1px solid var(--acc)}
+.vol .big{font-size:44px;color:var(--acc);margin:4px 0}
+.mebtn{display:flex;align-items:center;gap:8px;background:transparent;padding:0;min-height:44px}
+.mebtn b{font-weight:600;font-size:15px;color:var(--ink)}
+.mebtn.on .av{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--acc)}
+.av{display:inline-grid;place-items:center;border-radius:50%;background:var(--c);color:#fff;font-family:"Barlow Condensed",sans-serif;font-weight:700;overflow:hidden;flex:none;line-height:1}
+.av img{width:100%;height:100%;object-fit:cover}
+.av.emo{background:var(--card);font-family:system-ui}
+.prof{text-align:center;padding-top:20px}
+.prof h1{margin:12px 0 2px}
+.avrow{display:flex;gap:8px;margin-top:8px}
+.avbtn{height:46px;font-size:15px;margin:0;display:grid;place-items:center;cursor:pointer}
+.avbtn input{display:none}
+.emos{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}
+.emos button{height:52px;border-radius:12px;background:#14161b;font-size:26px}
+.emos button.on{box-shadow:inset 0 0 0 2px var(--acc)}
+.kv{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+.kv:first-of-type{border-top:0}
+.kv span{color:var(--mute)}.kv b{font-weight:600}.kv small{color:var(--mute);font-weight:400}
+.tm{display:flex;gap:12px;align-items:center}
+.wcard{background:var(--card);border-radius:16px;padding:14px;margin:0 0 14px}
+.wcard.done{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:10px 14px}
+.wcard .big{font-size:30px}
+.wd{font-size:15px;font-weight:600;text-align:right;line-height:1.25}
+.wd span{font-weight:400;font-size:12px;color:var(--mute)}
+.wcard .add{margin:0}
+.wrow{display:grid;grid-template-columns:minmax(0,1fr) 28px 44px;gap:8px;align-items:center;margin-top:8px}
+.wrow:has(#wdate){grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 28px 44px}
+.wrow .x{color:var(--mute);font-size:14px}
+input[type=date]{font-size:16px;font-weight:500;padding:0 6px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 10px}
+.seg button{height:38px;border-radius:10px;background:var(--card);color:var(--mute);font-size:14px;font-weight:600}
+.seg button.on{background:var(--line);color:var(--ink)}
+.wchart{width:100%;height:auto;display:block;margin:0 0 18px}
+.wchart text{fill:var(--mute);font:13px Inter,system-ui,sans-serif}
+.wchart .gl{stroke:var(--line);stroke-width:1}
+.wchart polyline{fill:none;stroke:var(--acc);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.wchart circle{fill:var(--acc)}
+.line.wl{align-items:center}.line.wl span{flex:1}.line.wl .del{height:36px;width:36px}
+.pcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pc{height:36px;padding:0 12px;border-radius:18px;background:transparent;border:1px dashed var(--line);color:var(--mute);font-size:14px;font-weight:600;display:inline-flex;align-items:center}
+.pc.on{border:0;background:var(--c);color:#fff}
+nav button[hidden]{display:none}
+</style>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:#101216ee;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;height:60px;background:transparent;color:var(--mute);font-weight:600;font-size:14px;padding:0 2px}
+nav button.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--acc)}
+</style>
+<nav hidden>
+  <button id="t-heute" class="on">Heute</button>
+  <button id="t-verlauf">Verlauf</button>
+  <button id="t-gewicht">Gewicht</button>
+  <button id="t-plaene">Pläne</button>
+  <button id="t-team" hidden>Team</button>
+</nav>
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+{
+/* ================= Einstellungen =================
+   Hier kommen eure Supabase-Daten rein (Project URL + anon/publishable key).
+   Solange beides leer ist, läuft die App im Vorschau-Modus (nur auf diesem Gerät). */
+const CFG = { url: 'https://uqjblyiqtysnheuelvap.supabase.co', key: 'sb_publishable_GnXMfcaEaPofSBVXlZ9fsw_Gxeu8zR0' };
+const LOGIN_DOMAIN = 'liftlog.app';           // Benutzername „brian“ → brian@liftlog.app
+const COLORS = {brian: '#ff5a36', mo: '#2ec4b6'}, DEFAULT_COLOR = '#ff5a36';
+const EXTRA_COLORS = ['#8b7cff', '#f5c451', '#ff7ab6', '#5ab0ff', '#9be15d'];
+
+const CLOUD = !!(CFG.url && CFG.key && window.supabase);
+const sb = CLOUD ? window.supabase.createClient(CFG.url, CFG.key, {auth: {persistSession: true, autoRefreshToken: true}}) : null;
+const KEY = 'dat2';
+const isBW = n => /chin-?ups?|pull-?ups?|push-?ups?|\bdips?\b/i.test(n);
+const R = (a, b) => ({a, b}); // Satzanzahl steigt pro Woche um 1: a in Woche 1 bis max. b
+
+// Startplan (wird im Vorschau-Modus genutzt; online kommt er aus der Datenbank)
+const PLAN1 = {id:'p1', name:'Daily Arm Training', weeks:4, added:'2026-12-11', days:{
+  1:{t:'Arme + Oberkörper', ex:[['DB Preacher Curl',R(2,4),'8–10'],['Skullcrusher',R(2,4),'8–10'],['Lat Pullover',3,'10–15'],['T-Bar Kelso Shrug',3,'10–15'],['Lateral Raise',3,'10–15'],['Pec Deck',4,'10–15'],['Shrug',2,'10–15']]},
+  2:{t:'Arme', ex:[['Bayesian Curl',R(2,4),'10–12'],['Triceps Pressdown',R(2,4),'10–12']]},
+  3:{t:'Arme + Beine', ex:[['Chin-Ups',R(2,4),'10–20'],['Close-Grip Pushups',R(2,4),'10–20'],['Standing Calf Raise',4,'10–15'],['Belt Squat',2,'5–10'],['Lying Leg Curl',2,'10–15'],['Hip Abduction',2,'10–15']]},
+  4:{t:'Arme + Bauch', ex:[['Incline DB Curl',R(2,4),'8–10'],['Cable Triceps Kickback',R(2,4),'8–10'],['Cable Crunch',4,'10–15']]},
+  5:{t:'Arme + Oberkörper', ex:[['Hammer Curl',R(2,4),'10–12'],['Overhead Cable Extension',R(2,4),'10–12'],['Frontal Pulldown (No elbow flexion)',3,'10–15'],['Low-To-High Cable Flye',4,'10–15'],['Prime Row Kelso Shrug',3,'10–15'],['Lateral Raise',4,'10–15'],['Rear Delt Flye',4,'10–15']]},
+  6:{t:'Arme', ex:[['High Cable Curl',R(2,4),'15–20'],['Cable Triceps Kickback',R(2,4),'15–20']]},
+  7:{t:'Arme + Beine', ex:[['Strict Curl',R(2,4),'6–8'],['Close-Grip Bench',R(2,4),'6–8'],['Standing Calf Raise',4,'10–15'],['Lunge',1,'10–15'],['RDL (Light/rehab)',2,'10–15'],['Leg Extension',3,'10–15']]}
+}};
+const s = (w, ...reps) => reps.map(r => ({w, r}));
+const BRIAN_SEED = [
+  {id:'s-brian-001', nr:1, date:'2026-12-11', done:true, plan:'p1', week:1, day:1, ex:{
+    'DB Preacher Curl': s(12.5,8,8), 'Skullcrusher': s(20,8,8), 'Lat Pullover': s(60,14,10,10),
+    'T-Bar Kelso Shrug': s(35,10,8,8), 'Lateral Raise': s(12.5,14,12,12),
+    'Pec Deck': s(51.8,15,10,8,8), 'Shrug': s(32.5,12,10)}},
+  {id:'s-brian-002', nr:2, date:'2026-12-12', done:true, plan:'p1', week:1, day:2, ex:{
+    'Bayesian Curl': s(24.8,10,7), 'Triceps Pressdown': s(31.5,12,15)}}
+];
+
+/* ================= Zustand & lokaler Speicher ================= */
+let me = null;      // {id, name, color, admin}
+let team = {profiles: [], access: []}; // Profile (Admin sieht alle) + wer welchen Plan hat
+let plans = [];     // gemeinsam
+let data = null;    // {sessions, active, dirty:{s:[], p:[], del:[], prof:false}}
+let ready = false, syncState = CLOUD ? 'sync' : 'demo';
+let tab = 'heute', extra = {}, finishArmed = false, logoutArmed = false, pushArmed = null, pwFor = null, newAcc = null, teamErr = '';
+let draft = {name:'', weeks:4, text:''}, preview = null, parseErr = '', loginErr = '', busy = false;
+
+const ls = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)) } catch(e) { return null } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true } catch(e) { return false } }
+};
+const plansKey = () => KEY + ':plans:' + (CLOUD ? me.id : 'demo');
+const teamKey = () => KEY + ':team:' + (CLOUD ? me.id : 'demo');
+const userKey = () => KEY + ':u:' + me.id;
+function saveLocal() {
+  if (!ls.set(plansKey(), plans) || !ls.set(teamKey(), team) || !ls.set(userKey(), data)) toast('Lokal speichern fehlgeschlagen.');
+}
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+const nameOf = email => { const n = String(email).split('@')[0]; return n.charAt(0).toUpperCase() + n.slice(1) };
+const colorOf = name => { const n = name.toLowerCase(); if (COLORS[n]) return COLORS[n]; let x = 0; for (const c of n) x = (x * 31 + c.charCodeAt(0)) % 997; return EXTRA_COLORS[x % EXTRA_COLORS.length] };
+
+function setMe(id, name) {
+  me = {id, name, color: colorOf(name), admin: false};
+  document.documentElement.style.setProperty('--acc', me.color);
+}
+function applyProfile() {               // Name + Admin-Recht aus dem Profil übernehmen
+  const own = team.profiles.find(p => p.id === me.id);
+  if (own) { me.name = own.name; me.admin = !!own.is_admin; me.color = colorOf(own.name); if (!data || !data.dirty.av) me.avatar = own.avatar || null }
+  document.documentElement.style.setProperty('--acc', me.color);
+}
+const DEMO_TEAM = () => ({profiles: [{id:'demo-brian', name:'Brian', is_admin:true, active_plan:'p1'}, {id:'demo-mo', name:'Mo', is_admin:false, active_plan:'p1'}],
+  access: [{plan_id:'p1', user_id:'demo-brian'}, {plan_id:'p1', user_id:'demo-mo'}]});
+function loadUser() {
+  plans = ls.get(plansKey()) || (CLOUD ? [] : [JSON.parse(JSON.stringify(PLAN1))]);
+  team = ls.get(teamKey()) || (CLOUD ? {profiles: [], access: []} : DEMO_TEAM());
+  data = ls.get(userKey());
+  if (!data) {
+    data = {sessions: [], active: null, dirty: {s: [], p: [], del: [], prof: false, w: [], wdel: []}};
+    if (!CLOUD) {
+      const old = ls.get('armtracker_v1'), uid = me.name.toLowerCase();
+      if (old && old.users && old.users[uid]) {         // Daten aus der älteren Vorschau übernehmen
+        if (old.plans) { plans = old.plans; for (const p of plans) for (const u of ['demo-brian','demo-mo']) if (!team.access.some(a => a.plan_id === p.id && a.user_id === u)) team.access.push({plan_id: p.id, user_id: u}) }
+        data.sessions = old.users[uid].sessions.map(x => ({...x, id: x.id || newId()}));
+        data.active = old.users[uid].active;
+      } else if (uid === 'brian') data.sessions = JSON.parse(JSON.stringify(BRIAN_SEED));
+    }
+  }
+  data.dirty = data.dirty || {s: [], p: [], del: [], prof: false};
+  data.dirty.w = data.dirty.w || []; data.dirty.wdel = data.dirty.wdel || [];
+  data.weights = data.weights || [];
+  if (data.details === undefined) data.details = null;   // Größe, Geburtsdatum, Ziel
+  applyProfile();
+  ready = !CLOUD || team.profiles.length > 0;
+}
+
+/* ================= Online-Abgleich (Supabase) ================= */
+let syncing = false, again = false, syncTimer;
+function setSync(st) {
+  syncState = st;
+  const el = document.getElementById('sync');
+  if (el) { el.className = 'sync ' + st; el.textContent = syncText() }
+}
+const syncText = () => ({ok:'Gesichert', sync:'Synchronisiere …', offline:'Offline – wird nachgeholt', err:'Nicht gesichert – neuer Versuch folgt', demo:'Vorschau'})[syncState];
+function later() { clearTimeout(syncTimer); syncTimer = setTimeout(sync, 800) }
+
+const toRow = x => ({id: x.id, user_id: me.id, nr: x.nr, date: x.date, plan_id: x.plan, week: x.week, day: x.day, done: x.done, ex: x.ex, updated_at: new Date().toISOString()});
+const fromRow = r => ({id: r.id, nr: r.nr, date: r.date, plan: r.plan_id, week: r.week, day: r.day, done: r.done, ex: r.ex || {}});
+const planRow = p => ({id: p.id, name: p.name, weeks: p.weeks, added: p.added, days: p.days});
+
+async function sync() {
+  if (!CLOUD || !me) return;
+  if (syncing) { again = true; return }
+  syncing = true; setSync('sync');
+  const d = data.dirty;
+  const pushP = d.p, pushS = d.s, pushDel = d.del, pushProf = d.prof, pushW = d.w, pushWdel = d.wdel, pushDet = d.det, pushAv = d.av;
+  d.p = []; d.s = []; d.del = []; d.prof = false; d.w = []; d.wdel = []; d.det = false; d.av = false;
+  try {
+    const chk = r => { if (r.error) throw r.error; return r };
+    if (pushP.length) chk(await sb.from('plans').upsert(plans.filter(p => pushP.includes(p.id)).map(planRow), {onConflict: 'id', ignoreDuplicates: true}));
+    if (pushDel.length) chk(await sb.from('sessions').delete().in('id', pushDel));
+    if (pushS.length) chk(await sb.from('sessions').upsert(data.sessions.filter(x => pushS.includes(x.id)).map(toRow)));
+    if (pushProf) chk(await sb.from('profiles').update({active_plan: data.active}).eq('id', me.id));
+    if (pushAv) chk(await sb.from('profiles').update({avatar: me.avatar || null}).eq('id', me.id));
+    if (pushDet && data.details) chk(await sb.from('user_details').upsert({user_id: me.id, ...data.details, updated_at: new Date().toISOString()}, {onConflict: 'user_id'}));
+    if (pushWdel.length) chk(await sb.from('weights').delete().eq('user_id', me.id).in('date', pushWdel));
+    if (pushW.length) chk(await sb.from('weights').upsert(data.weights.filter(x => pushW.includes(x.date))
+      .map(x => ({user_id: me.id, date: x.date, kg: x.kg, updated_at: new Date().toISOString()})), {onConflict: 'user_id,date'}));
+
+    const [P, S, PR, AC, WG, DT] = await Promise.all([
+      sb.from('plans').select('id,name,weeks,added,days').order('added').order('created_at'),
+      sb.from('sessions').select('*').eq('user_id', me.id).order('nr'),
+      sb.from('profiles').select('id,name,is_admin,active_plan,avatar').order('name'),
+      sb.from('plan_access').select('plan_id,user_id'),
+      sb.from('weights').select('date,kg').eq('user_id', me.id).order('date'),
+      sb.from('user_details').select('height_cm,birthdate,goal,target_kg').eq('user_id', me.id)
+    ]).then(a => a.map(chk));
+    if (!d.det && DT.data[0]) data.details = DT.data[0];
+    const before = JSON.stringify([plans, data.sessions, data.active, team, me, data.weights, data.details]);
+    const keepW = data.weights.filter(x => d.w.includes(x.date));
+    data.weights = [...WG.data.map(x => ({date: x.date, kg: +x.kg})).filter(x => !keepW.some(k => k.date === x.date) && !d.wdel.includes(x.date)), ...keepW]
+      .sort((a, b) => a.date < b.date ? -1 : 1);
+    team = {profiles: PR.data, access: AC.data};
+    applyProfile();
+    const own = team.profiles.find(p => p.id === me.id);
+    const localOnly = plans.filter(p => d.p.includes(p.id) && !P.data.some(q => q.id === p.id));
+    plans = [...P.data, ...localOnly];
+    const remote = S.data.map(fromRow);
+    const keep = data.sessions.filter(x => d.s.includes(x.id));
+    data.sessions = [...remote.filter(x => !keep.some(k => k.id === x.id) && !d.del.includes(x.id)), ...keep].sort((a, b) => a.nr - b.nr);
+    if (!d.prof && own && own.active_plan) data.active = own.active_plan;
+    saveLocal();
+    const changed = before !== JSON.stringify([plans, data.sessions, data.active, team, me, data.weights, data.details]);
+    const wasReady = ready; ready = true;
+    setSync(d.p.length || d.s.length || d.del.length || d.prof || d.w.length || d.wdel.length || d.det || d.av ? 'sync' : 'ok');
+    const typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+    if ((changed || !wasReady) && !typing) render();
+  } catch (e) {
+    // nicht Gesendetes wieder vormerken
+    d.p = [...new Set([...pushP, ...d.p])]; d.s = [...new Set([...pushS, ...d.s])];
+    d.del = [...new Set([...pushDel, ...d.del])]; d.prof = d.prof || pushProf;
+    d.w = [...new Set([...pushW, ...d.w])]; d.wdel = [...new Set([...pushWdel, ...d.wdel])]; d.det = d.det || pushDet; d.av = d.av || pushAv;
+    saveLocal();
+    if (e && /JWT|token|auth/i.test(e.message || '')) { toast('Bitte neu einloggen.'); }
+    setSync(navigator.onLine ? 'err' : 'offline');
+    clearTimeout(syncTimer); syncTimer = setTimeout(sync, navigator.onLine ? 15000 : 60000);
+  }
+  syncing = false;
+  if (again) { again = false; sync() }
+}
+// Änderung merken → lokal speichern → online sichern
+function commit(sess) {
+  if (sess && !data.dirty.s.includes(sess.id)) data.dirty.s.push(sess.id);
+  saveLocal();
+  if (CLOUD) { setSync(navigator.onLine ? 'sync' : 'offline'); later() }
+}
+
+/* ================= Helfer ================= */
+const pad = n => String(n).padStart(2,'0');
+const pad3 = n => String(n).padStart(3,'0');
+const today = () => { const d = new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()) };
+const fmtDate = iso => { const [y,m,d] = String(iso).split('-'); return d+'.'+m+'.'+y };
+const num = (n, f=1) => Number(n).toLocaleString('de-DE', {maximumFractionDigits:f});
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const planById = id => plans.find(p => p.id === id);
+// Pläne, die ich sehen darf: Admin alle, sonst nur die an mich verteilten
+const vis = () => me.admin ? plans : plans.filter(p => team.access.some(a => a.plan_id === p.id && a.user_id === me.id));
+const activePlan = () => vis().find(p => p.id === data.active) || vis()[0];
+const adminName = () => (team.profiles.find(p => p.is_admin) || {name: 'Brian'}).name;
+const dayKeys = p => Object.keys(p.days).map(Number).sort((a,b) => a-b);
+const totalOf = p => p.weeks * dayKeys(p).length;
+const planned = (item, week) => typeof item[1] === 'object' ? Math.min(item[1].a + week - 1, item[1].b) : item[1];
+const setsLabel = item => typeof item[1] === 'object' ? (item[1].a === item[1].b ? item[1].a : item[1].a + '–' + item[1].b + '*') : item[1];
+const hasSets = x => Object.values(x.ex).some(a => a.length);
+const countIn = id => data.sessions.filter(x => x.plan === id && x.done).length;
+
+function current() {
+  const S = data.sessions, last = S[S.length-1];
+  if (last && !last.done && planById(last.plan)) return last;   // laufendes Training geht immer vor
+  const p = activePlan(); if (!p) return null;
+  const keys = dayKeys(p), k = S.filter(x => x.plan === p.id).length;
+  return {id: newId(), nr: S.reduce((m, x) => Math.max(m, x.nr), 0) + 1, date: null, done: false, plan: p.id,
+          week: Math.floor(k / keys.length) + 1, day: keys[k % keys.length], ex: {}, virtual: true};
+}
+function ensure(cur) {
+  if (cur.virtual) { delete cur.virtual; cur.date = today(); data.sessions.push(cur) }
+  return cur;
+}
+function lastPerf(name, beforeNr) {
+  for (let i = data.sessions.length-1; i >= 0; i--) {
+    const x = data.sessions[i];
+    if (x.nr < beforeNr && x.ex[name] && x.ex[name].length) return x;
+  }
+  return null;
+}
+function setsText(sets, bw) {
+  const same = sets.every(t => t.w === sets[0].w);
+  const wl = w => bw ? (w ? '+' + num(w) + ' kg' : 'KG') : num(w) + ' kg';
+  return same ? wl(sets[0].w) + ' × ' + sets.map(t => t.r).join(' / ')
+              : sets.map(t => wl(t.w) + '×' + t.r).join(', ');
+}
+function stats(list) {
+  let ex = 0, sets = 0, reps = 0, vol = 0;
+  for (const x of list) for (const k in x.ex) {
+    const a = x.ex[k]; if (!a.length) continue;
+    ex++; sets += a.length;
+    for (const t of a) { reps += t.r; vol += t.w * t.r }
+  }
+  return {ex, sets, reps, vol};
+}
+function streak() {
+  const days = new Set(data.sessions.filter(x => x.date && hasSets(x)).map(x => x.date));
+  const d = new Date(); d.setHours(12);
+  const iso = () => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  if (!days.has(iso())) d.setDate(d.getDate()-1);
+  let n = 0;
+  while (days.has(iso())) { n++; d.setDate(d.getDate()-1) }
+  return n;
+}
+// Gewicht vom letzten Mal für genau diesen Satz (Satz 2 → Satz 2 vom letzten Mal)
+function prevW(name, cur, k) {
+  const p = lastPerf(name, cur.nr);
+  if (p) { const b = p.ex[name]; return b[Math.min(k, b.length-1)].w }
+  const a = cur.ex[name];
+  if (a && a.length) return a[a.length-1].w;
+  return isBW(name) ? 0 : '';
+}
+const statRow = st => `<div class="stats">
+    <div class="stat fire"><div class="big">${streak()}</div><small>Streak</small></div>
+    <div class="stat"><div class="big">${st.sets}</div><small>Sätze</small></div>
+    <div class="stat"><div class="big">${st.reps}</div><small>Reps</small></div>
+    <div class="stat"><div class="big">${num(st.vol,0)}</div><small>kg Vol.</small></div>
+  </div>`;
+
+/* ================= Körpergewicht ================= */
+let editW = false, wRange = 30;
+const fmtKg = kg => num(kg, 1) + ' kg';
+const diffTxt = d => Math.abs(d) < 0.05 ? '±0 kg' : (d > 0 ? '+' : '−') + num(Math.abs(d), 1) + ' kg';
+const dayDiff = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
+function setWeight(date, kg) {
+  const a = data.weights, i = a.findIndex(x => x.date === date);
+  if (i >= 0) a[i].kg = kg; else a.push({date, kg});
+  a.sort((x, y) => x.date < y.date ? -1 : 1);
+  if (!data.dirty.w.includes(date)) data.dirty.w.push(date);
+  data.dirty.wdel = data.dirty.wdel.filter(d => d !== date);
+  commit();
+}
+function delWeight(date) {
+  data.weights = data.weights.filter(x => x.date !== date);
+  data.dirty.w = data.dirty.w.filter(d => d !== date);
+  if (!data.dirty.wdel.includes(date)) data.dirty.wdel.push(date);
+  commit();
+}
+function weighStreak() {
+  const days = new Set(data.weights.map(x => x.date)), d = new Date(); d.setHours(12);
+  const iso = () => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  if (!days.has(iso())) d.setDate(d.getDate()-1);
+  let n = 0; while (days.has(iso())) { n++; d.setDate(d.getDate()-1) }
+  return n;
+}
+function avg7() {
+  const a = data.weights; if (!a.length) return null;
+  const last = a[a.length-1].date, w = a.filter(x => dayDiff(x.date, last) < 7);
+  return w.reduce((s, x) => s + x.kg, 0) / w.length;
+}
+function weighCard(withDate) {
+  const a = data.weights, t = today(), cur = a.find(x => x.date === t);
+  const prev = [...a].reverse().find(x => x.date < t), last = a[a.length-1];
+  if (cur && !editW && !withDate) return `<div class="wcard done">
+      <div><div class="eye">Gewicht heute ✓</div><div class="big">${fmtKg(cur.kg)}</div></div>
+      <div class="wd">${prev ? diffTxt(cur.kg - prev.kg) + '<br><span>zum ' + fmtDate(prev.date).slice(0,6) + '</span>' : ''}</div>
+      <button class="add" id="wedit">ändern</button></div>`;
+  const ph = cur ? cur.kg : last ? last.kg : null;
+  return `<div class="wcard"><div class="eye">${withDate ? 'Gewicht eintragen' : 'Tägliches Wiegen'}</div>
+    <div class="wrow">${withDate ? `<input type="date" id="wdate" value="${t}" max="${t}">` : ''}
+      <input id="wkg" inputmode="decimal" placeholder="${ph !== null ? num(ph, 1) : 'kg'}" aria-label="Körpergewicht in kg">
+      <span class="x">kg</span><button class="ok" id="wsave" aria-label="Gewicht speichern">✓</button></div></div>`;
+}
+function weightChart(list) {
+  if (list.length < 2) return `<p class="eye" style="margin:6px 0 18px">Ab zwei Einträgen siehst du hier deine Kurve.</p>`;
+  const W = 600, H = 210, L = 44, T = 12, B = 26, Rr = 10;
+  const kgs = list.map(x => x.kg), lo = Math.floor(Math.min(...kgs) - .5), hi = Math.ceil(Math.max(...kgs) + .5);
+  const span = Math.max(1, dayDiff(list[0].date, list[list.length-1].date));
+  const X = x => L + dayDiff(list[0].date, x.date) / span * (W - L - Rr);
+  const Y = kg => T + (hi - kg) / (hi - lo) * (H - T - B);
+  const pts = list.map(x => X(x).toFixed(1) + ',' + Y(x.kg).toFixed(1)).join(' ');
+  const grid = [lo, (lo + hi) / 2, hi].map(v => `<line x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${num(v, 1)}</text>`).join('');
+  const dots = list.length <= 60 ? list.map(x => `<circle cx="${X(x)}" cy="${Y(x.kg)}" r="3.5"/>`).join('') : '';
+  return `<svg class="wchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gewichtsverlauf">${grid}
+    <polyline points="${pts}"/>${dots}
+    <text x="${L}" y="${H - 6}">${fmtDate(list[0].date).slice(0,6)}</text>
+    <text x="${W - Rr}" y="${H - 6}" text-anchor="end">${fmtDate(list[list.length-1].date).slice(0,6)}</text></svg>`;
+}
+function renderGewicht() {
+  const a = data.weights, last = a[a.length-1], first = a[0], av = avg7();
+  const list = wRange ? a.filter(x => dayDiff(x.date, today()) < wRange) : a;
+  let h = `<section class="hero"><div class="eye">Körpergewicht${last ? ' · zuletzt ' + fmtDate(last.date) : ''}</div>
+    <h1>${last ? fmtKg(last.kg) : 'Noch kein Eintrag'}</h1>
+    ${last && data.details && data.details.target_kg ? `<div class="eye">Ziel ${fmtKg(data.details.target_kg)} · ${Math.abs(data.details.target_kg - last.kg) < 0.05 ? 'erreicht 🎯' : 'noch ' + diffTxt(data.details.target_kg - last.kg)}</div>` : ''}</section>`;
+  if (a.length) h += `<div class="stats">
+    <div class="stat fire"><div class="big">${weighStreak()}</div><small>Tage am Stück</small></div>
+    <div class="stat"><div class="big">${av !== null ? num(av, 1) : '–'}</div><small>Ø 7 Tage</small></div>
+    <div class="stat"><div class="big">${a.length > 1 ? diffTxt(last.kg - first.kg).replace(' kg', '') : '–'}</div><small>seit Start</small></div>
+    <div class="stat"><div class="big">${a.length}</div><small>Einträge</small></div></div>`;
+  h += weighCard(true);
+  h += `<div class="seg">${[[30,'30 Tage'],[90,'90 Tage'],[0,'Alles']].map(([v,l]) => `<button data-wr="${v}" class="${wRange === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  h += weightChart(list);
+  if (a.length) {
+    h += `<div class="sess"><div class="eye" style="margin-bottom:4px">Alle Einträge</div>`;
+    const rev = [...a].reverse();
+    rev.forEach((x, i) => { const p = rev[i+1];
+      h += `<div class="line wl"><b>${fmtDate(x.date)}</b><span>${fmtKg(x.kg)}${p ? ' · ' + diffTxt(x.kg - p.kg) : ''}</span><button class="del" data-wdel="${x.date}" aria-label="Eintrag löschen">✕</button></div>` });
+    h += `</div>`;
+  }
+  return h;
+}
+
+/* ================= Erste Einrichtung: Größe, Gewicht, Alter ================= */
+let editDetails = false, setupGoal = null;
+const GOALS = [['aufbau', 'Muskelaufbau'], ['abnehmen', 'Abnehmen'], ['halten', 'Gewicht halten']];
+function ageOf(bd) {
+  if (!bd) return null;
+  const b = new Date(bd + 'T12:00'), n = new Date();
+  let a = n.getFullYear() - b.getFullYear();
+  if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--;
+  return a;
+}
+function renderSetup() {
+  const d = data.details || {}, lastW = data.weights[data.weights.length-1];
+  const g = setupGoal !== null ? setupGoal : (d.goal || '');
+  return `<section class="hero"><div class="eye">${editDetails ? 'Meine Daten' : 'Einmal kurz einrichten'}</div>
+    <h1>${editDetails ? 'Deine Angaben' : 'Willkommen, ' + esc(me.name) + '!'}</h1>
+    <div class="eye">Diese Angaben siehst nur du.</div></section>
+    <form class="form" id="setup" style="margin-top:0">
+      <div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+        <div><label for="sh">Größe (cm)</label><input id="sh" inputmode="numeric" value="${d.height_cm || ''}" placeholder="z. B. 180" required></div>
+        <div><label for="sw">Gewicht heute (kg)</label><input id="sw" inputmode="decimal" value="${!editDetails ? '' : lastW ? num(lastW.kg, 1) : ''}" placeholder="z. B. 80,5" ${editDetails ? '' : 'required'}></div>
+      </div>
+      <label for="sb">Geburtsdatum <span style="opacity:.7">(daraus wird dein Alter berechnet)</span></label>
+      <input id="sb" type="date" value="${d.birthdate || ''}" max="${today()}" required>
+      <label>Dein Ziel <span style="opacity:.7">(freiwillig)</span></label>
+      <div class="seg">${GOALS.map(([v, l]) => `<button type="button" data-goal="${v}" class="${g === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <label for="st">Zielgewicht in kg <span style="opacity:.7">(freiwillig)</span></label>
+      <input id="st" inputmode="decimal" value="${d.target_kg ? num(d.target_kg, 1) : ''}" placeholder="z. B. 85">
+      <button class="btn" type="submit" style="margin:18px 0 0">${editDetails ? 'Speichern' : 'Los geht’s'}</button>
+      ${editDetails ? '<button class="btn sec" type="button" id="setupcancel" style="margin:8px 0 0">Abbrechen</button>' : ''}
+    </form>`;
+}
+function saveSetup() {
+  const v = id => document.getElementById(id).value.trim();
+  const hcm = parseInt(v('sh'), 10), kg = parseW(v('sw')), bd = v('sb'), tk = parseW(v('st'));
+  if (!(hcm >= 100 && hcm <= 250)) { toast('Bitte deine Größe in cm eintragen, z. B. 180.'); return }
+  if (!editDetails && !(kg >= 25 && kg <= 350)) { toast('Bitte dein Gewicht in kg eintragen, z. B. 80,5.'); return }
+  if (v('sw') && !(kg >= 25 && kg <= 350)) { toast('Das Gewicht sieht nicht richtig aus.'); return }
+  const age = ageOf(bd);
+  if (!bd || age === null || age < 10 || age > 100) { toast('Bitte dein Geburtsdatum eintragen.'); return }
+  if (v('st') && !(tk >= 25 && tk <= 350)) { toast('Das Zielgewicht sieht nicht richtig aus.'); return }
+  data.details = {height_cm: hcm, birthdate: bd, goal: (setupGoal !== null ? setupGoal : (data.details && data.details.goal)) || null, target_kg: v('st') ? tk : null};
+  data.dirty.det = true;
+  if (kg !== null && !isNaN(kg) && v('sw')) setWeight(today(), kg); else commit();
+  const first = !editDetails; editDetails = false; setupGoal = null; render(); window.scrollTo(0, 0);
+  toast(first ? 'Alles eingerichtet. Viel Spaß beim Training! 💪' : 'Deine Angaben sind gespeichert.');
+}
+
+/* ================= Profil & Avatar ================= */
+const AV_EMOJI = ['💪', '🏋️', '🦍', '🦁', '🐺', '🔥', '⚡', '🐻', '🦅', '🥇'];
+const safeAv = v => typeof v === 'string' && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) || /^emoji:.{1,8}$/u.test(v)) ? v : null;
+function avatarHTML(p, size) {          // p = {name, avatar}; Foto, Emoji oder Anfangsbuchstabe
+  const v = safeAv(p.avatar), st = `width:${size}px;height:${size}px;font-size:${Math.round(size * .45)}px;--c:${colorOf(p.name)}`;
+  if (v && v.startsWith('data:')) return `<span class="av" style="${st}"><img src="${v}" alt=""></span>`;
+  if (v) return `<span class="av emo" style="${st}">${esc(v.slice(6))}</span>`;
+  return `<span class="av" style="${st}">${esc(p.name.charAt(0).toUpperCase())}</span>`;
+}
+function setAvatar(v) {
+  me.avatar = v; data.dirty.av = true;
+  const own = team.profiles.find(p => p.id === me.id); if (own) own.avatar = v;
+  commit(); render();
+}
+async function photoToAvatar(file) {     // auf 192×192 zuschneiden, damit es klein bleibt
+  const url = URL.createObjectURL(file), img = new Image();
+  try {
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url });
+    const s = 192, c = document.createElement('canvas'), k = Math.min(img.naturalWidth, img.naturalHeight);
+    c.width = c.height = s;
+    c.getContext('2d').drawImage(img, (img.naturalWidth - k) / 2, (img.naturalHeight - k) / 2, k, k, 0, 0, s, s);
+    return c.toDataURL('image/jpeg', .82);
+  } finally { URL.revokeObjectURL(url) }
+}
+function renderProfil() {
+  const d = data.details, last = data.weights[data.weights.length-1], cur = safeAv(me.avatar);
+  let h = `<section class="hero prof">${avatarHTML(me, 104)}
+    <h1>${esc(me.name)}</h1><div class="eye">${me.admin ? 'Admin · ' : ''}${CLOUD ? 'Online gesichert' : 'Vorschau-Modus'}</div></section>
+    <div class="form" style="margin-top:0"><div class="eye">Profilbild</div>
+      <div class="avrow"><label class="btn sec avbtn">📷 Foto wählen<input type="file" id="avfile" accept="image/*"></label>
+      ${cur ? '<button class="btn sec avbtn" id="avclear">Entfernen</button>' : ''}</div>
+      <div class="eye" style="margin-top:12px">oder ein Avatar</div>
+      <div class="emos">${AV_EMOJI.map(e => `<button data-emo="${e}" class="${cur === 'emoji:' + e ? 'on' : ''}" aria-label="Avatar ${e}">${e}</button>`).join('')}</div></div>
+    <div class="form"><div class="eye">Meine Daten</div>
+      <div class="kv"><span>Alter</span><b>${d ? ageOf(d.birthdate) + ' Jahre' : '–'}</b></div>
+      <div class="kv"><span>Größe</span><b>${d ? d.height_cm + ' cm' : '–'}</b></div>
+      <div class="kv"><span>Gewicht</span><b>${last ? fmtKg(last.kg) + ' <small>(' + fmtDate(last.date).slice(0,6) + ')</small>' : '–'}</b></div>
+      <div class="kv"><span>Ziel</span><b>${d && d.goal ? GOALS.find(g => g[0] === d.goal)[1] : '–'}</b></div>
+      <div class="kv"><span>Zielgewicht</span><b>${d && d.target_kg ? fmtKg(d.target_kg) : '–'}</b></div>
+      <button class="btn sec" id="editdet" style="margin:14px 0 0;height:46px;font-size:15px">Daten ändern</button></div>
+    <div class="form"><div class="eye">${CLOUD ? 'Deine Trainings, dein Gewicht und deine Daten sieht nur du.' : 'Vorschau: Daten nur auf diesem Gerät.'}</div>
+      <button class="btn sec" id="logout" style="margin:14px 0 0">${logoutArmed ? 'Sicher? Nochmal tippen' : 'Abmelden'}</button></div>`;
+  return h;
+}
+
+/* ================= Login ================= */
+function renderLogin() {
+  return `<section class="login">
+    <div class="mark">LL</div>
+    <h1>LiftLog</h1>
+    <div class="sub">Euer Trainingstagebuch. Bitte einloggen.</div>
+    <form id="login" autocomplete="on">
+      <label for="lu">Benutzername</label>
+      <input id="lu" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="z. B. brian" required>
+      <label for="lp">Passwort</label>
+      <input id="lp" name="password" type="password" autocomplete="current-password" required>
+      <button class="btn" type="submit" ${busy ? 'disabled' : ''}>${busy ? 'Einloggen …' : 'Einloggen'}</button>
+      ${loginErr ? `<div class="err">${esc(loginErr)}</div>` : ''}
+    </form>
+    ${CLOUD ? '' : '<div class="demo">Vorschau: noch nicht mit dem Online-Speicher verbunden. Login mit „brian“ (Admin) oder „mo“ und einem beliebigen Passwort.</div>'}
+  </section>`;
+}
+async function doLogin(u, pw) {
+  u = u.trim(); loginErr = '';
+  if (!CLOUD) {
+    const n = u.toLowerCase(), t = ls.get(KEY + ':team:demo') || DEMO_TEAM();
+    if (!t.profiles.some(p => p.id === 'demo-' + n)) { loginErr = 'Diesen Benutzer gibt es nicht. In der Vorschau: „brian“ oder „mo“.'; render(); return }
+    ls.set(KEY + ':demo-me', n);
+    setMe('demo-' + n, nameOf(n)); loadUser(); tab = 'heute'; render(); return;
+  }
+  busy = true; render();
+  const email = u.includes('@') ? u : u.toLowerCase() + '@' + LOGIN_DOMAIN;
+  const {data: res, error} = await sb.auth.signInWithPassword({email, password: pw});
+  busy = false;
+  if (error) {
+    loginErr = /fetch|network/i.test(error.message) ? 'Keine Verbindung. Für den ersten Login braucht ihr Internet.' : 'Benutzername oder Passwort falsch.';
+    render(); return;
+  }
+  setMe(res.user.id, nameOf(res.user.email)); loadUser(); tab = 'heute'; render(); sync();
+}
+async function doLogout() {
+  if (CLOUD) await sb.auth.signOut();
+  else ls.set(KEY + ':demo-me', null);
+  me = null; data = null; logoutArmed = false;
+  document.documentElement.style.setProperty('--acc', DEFAULT_COLOR);
+  render(); window.scrollTo(0, 0);
+}
+
+/* ================= Heute ================= */
+function renderHeute() {
+  if (!ready) return `<section class="hero"><h1>Hallo ${esc(me.name)}!</h1><div class="eye">Pläne werden geladen …</div></section>`;
+  const cur = current();
+  if (!cur) return weighCard(false) + `<section class="hero"><h1>Noch kein Plan</h1><div class="eye">${me.admin ? 'Füge unter „Pläne“ einen Trainingsplan hinzu.' : `Sobald ${esc(adminName())} dir einen Plan schickt, taucht er hier auf.`}</div></section>`;
+  const P = planById(cur.plan), D = P.days[cur.day], week = cur.week;
+  const soll = D.ex.reduce((n, it) => n + planned(it, week), 0);
+  const st = stats([cur]);
+  const doneSets = D.ex.reduce((n, it) => n + Math.min((cur.ex[it[0]]||[]).length, planned(it, week)), 0);
+  const doneEx = D.ex.filter(it => (cur.ex[it[0]]||[]).length >= planned(it, week)).length;
+  const pct = Math.round(doneSets / soll * 100);
+  const nextPlan = vis().find(p => p.id !== P.id && countIn(p.id) === 0);
+
+  let h = `<section class="hero">
+    <div class="eye">${esc(P.name)} · Training #${pad3(cur.nr)} · Woche ${week} · Tag ${cur.day}${cur.date ? ' · ' + fmtDate(cur.date) : ''}</div>
+    <h1>${esc(D.t)}</h1>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="barlab"><span>${doneSets} / ${soll} Sätze</span><span>${doneEx} / ${D.ex.length} Übungen</span></div>
+  </section>` + weighCard(false);
+  if (cur.week > P.weeks && cur.virtual) h += `<div class="banner">🏆 „${esc(P.name)}“ ist geschafft (${P.weeks} Wochen).${nextPlan ? ` Unter <b>Pläne</b> kannst du „${esc(nextPlan.name)}“ aktivieren.` : (me.admin ? ' Du kannst weitertrainieren oder unter <b>Pläne</b> einen neuen Plan hinzufügen.' : ` Du kannst weitertrainieren, bis ${esc(adminName())} dir einen neuen Plan schickt.`)}</div>`;
+  h += statRow(st);
+
+  D.ex.forEach((it, i) => {
+    const [name, , rr] = it;
+    const bw = isBW(name);
+    const n = planned(it, week);
+    const sets = cur.ex[name] || [];
+    const total = Math.max(n + (extra[name]||0), sets.length);
+    const lp = lastPerf(name, cur.nr);
+    h += `<div class="ex ${sets.length >= n ? 'done' : ''}">
+      <div class="exh"><h3>${esc(name)}</h3><span class="soll">${n} × ${esc(rr)}</span></div>
+      <div class="last">${lp ? 'Letztes Mal (' + fmtDate(lp.date) + '): ' + setsText(lp.ex[name], bw) : 'Noch keine frühere Leistung'}</div>
+      <div class="lab"><span></span><span>${bw ? 'Zusatz kg' : 'kg'}</span><span></span><span>Reps</span><span></span></div>`;
+    for (let k = 0; k < total; k++) {
+      const t = sets[k];
+      if (t) {
+        h += `<div class="row logged"><span class="n">✓</span>
+          <input inputmode="decimal" value="${num(t.w,2)}" data-e="${i}" data-k="${k}" data-f="w">
+          <span class="x">×</span>
+          <input inputmode="numeric" value="${t.r}" data-e="${i}" data-k="${k}" data-f="r">
+          <button class="del" data-del="${i}" data-k="${k}" aria-label="Satz löschen">✕</button></div>`;
+      } else {
+        const pw = prevW(name, cur, k);
+        h += `<div class="row"><span class="n">☐</span>
+          <input inputmode="decimal" id="w${i}_${k}" placeholder="${pw !== '' ? num(pw,2) : 'kg'}">
+          <span class="x">×</span>
+          <input inputmode="numeric" id="r${i}_${k}" placeholder="${esc(rr)}">
+          <button class="ok" data-ok="${i}" data-k="${k}" aria-label="Satz speichern">✓</button></div>`;
+      }
+    }
+    h += `<button class="add" data-add="${i}">+ Extra-Satz</button></div>`;
+  });
+
+  if (D.ex.some(it => isBW(it[0])))
+    h += `<p class="note">Chin-Ups, Pushups & Co.: Körpergewicht zählt nicht ins Volumen, nur ein eingetragenes Zusatzgewicht.</p>`;
+  h += `<button class="finish ${finishArmed ? 'warn' : ''}" id="finish" ${st.sets ? '' : 'disabled'}>${finishArmed ? (doneSets < soll ? `Noch ${soll-doneSets} Sätze offen – trotzdem abschließen?` : 'Wirklich abschließen?') : 'Training abschließen'}</button>`;
+  return h;
+}
+
+/* ================= Verlauf ================= */
+const WD = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+const WDs = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+let openSess = null;
+const sessTitle = x => { const p = planById(x.plan); return p && p.days[x.day] ? p.days[x.day].t : 'Training' };
+function renderVerlauf() {
+  if (openSess) { const x = data.sessions.find(s => s.id === openSess); if (x) return renderSessDetail(x); openSess = null }
+  const done = data.sessions.filter(hasSets);
+  const P = activePlan();
+  let h = '';
+  if (P) { const fin = countIn(P.id), tot = totalOf(P);
+    h += `<section class="hero"><div class="eye">Aktiver Plan: ${esc(P.name)}</div><h1>${fin} / ${tot} Trainings</h1>
+      <div class="bar"><i style="width:${Math.min(100, fin/tot*100)}%"></i></div></section>`;
+  } else h += `<section class="hero"><h1>Verlauf</h1></section>`;
+  h += statRow(stats(done));
+  if (!done.length) h += `<p class="eye">Noch keine Trainings eingetragen.</p>`;
+  h += `<div class="hlist">` + [...done].reverse().map(x => {
+    const d = new Date(x.date + 'T12:00');
+    return `<button class="hrow" data-open="${esc(x.id)}">
+      <span class="hdate"><b>${pad(d.getDate())}.${pad(d.getMonth()+1)}.</b><small>${WDs[d.getDay()]}</small></span>
+      <span class="hmid"><b>${esc(sessTitle(x))}</b><small>Woche ${x.week} · Tag ${x.day}${x.done ? '' : ' · läuft'}</small></span>
+      <span class="hgo" aria-hidden="true">›</span></button>`;
+  }).join('') + `</div>`;
+  return h;
+}
+function renderSessDetail(x) {
+  const p = planById(x.plan), t = stats([x]), d = new Date(x.date + 'T12:00');
+  const order = p && p.days[x.day] ? p.days[x.day].ex.map(e => e[0]) : [];
+  const names = [...order.filter(n => x.ex[n] && x.ex[n].length), ...Object.keys(x.ex).filter(n => x.ex[n].length && !order.includes(n))];
+  let h = `<button class="back" id="back">‹ Verlauf</button>
+    <section class="hero"><div class="eye">Training #${pad3(x.nr)} · Woche ${x.week}, Tag ${x.day}${p ? ' · ' + esc(p.name) : ''}</div>
+    <h1>${esc(sessTitle(x))}</h1><div class="eye">${WD[d.getDay()]}, ${fmtDate(x.date)}${x.done ? '' : ' · läuft noch'}</div></section>`;
+  for (const n of names) {
+    const bw = isBW(n);
+    h += `<div class="ex"><h3 style="margin-bottom:6px">${esc(n)}</h3>` + x.ex[n].map((s, i) =>
+      `<div class="srow"><span>Satz ${i+1}</span><b>${bw ? (s.w ? '+' + num(s.w) + ' kg' : 'Körpergewicht') : num(s.w) + ' kg'}</b><b>${s.r} Wdh.</b></div>`).join('') + `</div>`;
+  }
+  h += `<div class="vol"><div class="eye">Volumen gesamt</div><div class="big">${num(t.vol, 0)} kg</div>
+    <div class="eye">${t.ex} Übungen · ${t.sets} Sätze · ${t.reps} Wiederholungen</div></div>`;
+  return h;
+}
+
+/* ================= Pläne ================= */
+const WORDS = {ein:1,eine:1,zwei:2,drei:3,vier:4,'fünf':5,sechs:6,sieben:7,acht:8,neun:9,zehn:10,zwölf:12};
+function parsePlan(text) {
+  let t = '', afterHead = false;
+  for (const raw of text.replace(/\r/g,'').split('\n')) {
+    const l = raw.trim();
+    if (!l) { t += ' '; continue }
+    const isHead = /^Tag\s*\d+\s*[–—:-]/i.test(l);
+    const isEx = /^[-•*]?\s*[A-Za-zÄÖÜäöü][^:]{1,60}:\s*\d/.test(l);
+    const prevDone = /\d\s*$/.test(t.trim()) || afterHead;
+    t += (isHead || (isEx && prevDone) ? ' - ' : ' ') + l.replace(/^[-•*]\s*/, '');
+    afterHead = isHead && !/:\s*\d/.test(l);
+  }
+  t = t.replace(/\s+/g, ' ');
+  let weeks = 0;
+  for (const wm of t.matchAll(/(\d+|[a-zäöü]+)\s+Wochen\b/gi)) {
+    weeks = +wm[1] || WORDS[wm[1].toLowerCase()] || 0;
+    if (weeks) break;
+  }
+  const heads = [...t.matchAll(/Tag\s*(\d+)\s*[–—:-]\s*/gi)];
+  const days = {};
+  heads.forEach((m, i) => {
+    const seg = t.slice(m.index + m[0].length, i+1 < heads.length ? heads[i+1].index : t.length);
+    const parts = seg.split(/\s+[-–•]\s+/);
+    const title = parts.shift().replace(/\(.*?\)/g, '').replace(/[-–\s]+$/,'').trim();
+    const ex = [];
+    for (const p of parts) {
+      const mm = p.match(/^(.+?):\s*(\d+)(?:\s*[–-]\s*(\d+))?\s*(\*?)\s*[×xX]\s*(\d+(?:\s*[–-]\s*\d+)?)/);
+      if (!mm) continue;
+      const a = +mm[2], b = mm[3] ? +mm[3] : a;
+      ex.push([mm[1].replace(/^[-–•\s]+/, '').trim(), a === b && !mm[4] ? a : R(a, b), mm[5].replace(/\s*[–-]\s*/, '–')]);
+    }
+    const n = +m[1];
+    if (ex.length && !days[n]) days[n] = {t: title.length > 40 || !title ? 'Tag ' + n : title, ex};
+  });
+  return {weeks, days};
+}
+
+function dayList(p) {
+  let h = '';
+  for (const d of dayKeys(p)) {
+    h += `<div class="day"><b>Tag ${d} – ${esc(p.days[d].t)}</b>`;
+    for (const it of p.days[d].ex) h += `<div>${esc(it[0])}<span>${setsLabel(it)} × ${esc(it[2])}</span></div>`;
+    h += `</div>`;
+  }
+  return h;
+}
+function planCard(p) {
+  const fin = countIn(p.id), tot = totalOf(p), act = p === activePlan();
+  const status = act ? '<span class="chip a">Aktiv</span>' : fin >= tot ? '<span class="chip d">Abgeschlossen</span>' : fin ? '<span class="chip">Pausiert</span>' : '<span class="chip">Bereit</span>';
+  const prog = dayKeys(p).some(d => p.days[d].ex.some(it => typeof it[1] === 'object' && it[1].a !== it[1].b));
+  return `<div class="plan ${act ? 'act' : ''}"><div class="ph"><div><h3>${esc(p.name)}</h3>
+    <div class="eye">${p.weeks} Wochen · ${dayKeys(p).length} Tage pro Woche · hinzugefügt ${fmtDate(p.added)}</div></div>${status}</div>
+    <div class="bar"><i style="width:${Math.min(100, fin/tot*100)}%"></i></div>
+    <div class="eye">${fin} / ${tot} Trainings</div>
+    <details><summary>Plan ansehen</summary>${dayList(p)}
+    ${prog ? '<p class="note" style="margin-top:10px">* Satzanzahl steigt jede Woche um 1 bis zum Höchstwert.</p>' : ''}</details>
+    ${me.admin ? pushRow(p) : ''}
+    ${act ? '' : `<button class="btn ${fin >= tot ? 'sec' : ''}" data-act="${esc(p.id)}">Diesen Plan aktivieren</button>`}</div>`;
+}
+function pushRow(p) {   // Admin: an wen ist der Plan verteilt?
+  const chips = team.profiles.map(u => {
+    const has = team.access.some(a => a.plan_id === p.id && a.user_id === u.id);
+    if (has) return `<span class="pc on" style="--c:${colorOf(u.name)}">✓ ${esc(u.name)}</span>`;
+    const key = p.id + '|' + u.id;
+    return `<button class="pc" data-push="${esc(key)}">${pushArmed === key ? `An ${esc(u.name)} senden?` : '+ ' + esc(u.name)}</button>`;
+  }).join('');
+  return `<div class="push"><div class="eye">Verteilt an</div><div class="pcs">${chips}</div></div>`;
+}
+function renderPlaene() {
+  let h = `<section class="hero"><div class="eye">${me.admin ? 'Du bist Admin · du verteilst die Pläne' : 'Pläne von ' + esc(adminName()) + ' · dein Fortschritt'}</div><h1>Trainingspläne</h1></section>`;
+  const A = activePlan();
+  if (A) h += [A, ...vis().filter(p => p !== A).reverse()].map(planCard).join('');
+  else if (!me.admin) h += `<p class="eye">Noch kein Plan für dich da. ${esc(adminName())} kann dir einen schicken.</p>`;
+  if (me.admin) {
+  h += `<div class="form"><h2>Neuen Plan hinzufügen</h2>
+    <div class="eye">Plan als Text einfügen oder eine .txt-Datei wählen. Jeder Tag beginnt mit „Tag 1 – Name“, jede Übung so: „Übung: 3 × 10–15“. Steigende Sätze wie „2–4* × 8–10“ gehen auch.</div>
+    <label class="file">📄 Textdatei auswählen<input type="file" id="pfile" accept=".txt,text/plain"></label>
+    <label for="ptext">Plan-Text</label>
+    <textarea id="ptext" placeholder="Tag 1 – Arme&#10;- Preacher Curl: 3 × 8–10&#10;- Pressdown: 3 × 10–12&#10;&#10;Tag 2 – Beine&#10;- Leg Press: 4 × 10–15">${esc(draft.text)}</textarea>
+    <div class="two"><div><label for="pname">Name</label><input id="pname" value="${esc(draft.name)}" placeholder="z. B. Arme Block 2"></div>
+    <div><label for="pweeks">Wochen</label><input id="pweeks" inputmode="numeric" value="${draft.weeks}"></div></div>
+    <button class="btn sec" id="pcheck" style="margin:14px 0 0">Plan prüfen</button>
+    ${parseErr ? `<div class="err">${esc(parseErr)}</div>` : ''}`;
+  if (preview) h += `<div class="plan" style="margin-top:14px;background:#14161b"><div class="eye">Vorschau – stimmt alles?</div>${dayList(preview)}</div>
+    <button class="btn" id="psave">Plan speichern</button>`;
+  h += `<p class="note" style="margin:10px 0 0">Nach dem Speichern verteilst du den Plan mit den Namens-Knöpfen an die Personen.</p></div>`;
+  }
+  return h;
+}
+
+/* ================= Team (nur Admin) ================= */
+function renderTeam() {
+  let h = `<section class="hero"><div class="eye">Nur für dich als Admin</div><h1>Team</h1></section>`;
+  if (newAcc) h += `<div class="banner">Konto für <b>${esc(newAcc.name)}</b> ist fertig. Schick ihm/ihr:<br>Benutzername: <b>${esc(newAcc.user)}</b><br>Passwort: <b>${esc(newAcc.pw)}</b><br><span class="eye">Danach unter Pläne einen Plan an ${esc(newAcc.name)} verteilen.</span></div>`;
+  for (const u of team.profiles) {
+    const ap = planById(u.active_plan) || plans.find(p => team.access.some(a => a.plan_id === p.id && a.user_id === u.id));
+    const n = team.access.filter(a => a.user_id === u.id).length;
+    h += `<div class="plan"><div class="ph"><div class="tm">${avatarHTML(u, 44)}<div><h3 style="color:${colorOf(u.name)}">${esc(u.name)}</h3>
+      <div class="eye">${ap ? 'Aktiver Plan: ' + esc(ap.name) : 'Noch kein Plan'} · ${n} ${n === 1 ? 'Plan' : 'Pläne'} verteilt</div></div></div>
+      ${u.is_admin ? '<span class="chip a">Admin</span>' : ''}</div>
+      ${pwFor === u.id ? `<div class="two" style="margin-top:10px"><input id="npw" type="text" autocomplete="new-password" placeholder="Neues Passwort (min. 8)" style="text-align:left"><button class="ok" data-setpw="${esc(u.id)}" style="height:44px">OK</button></div>`
+        : `<button class="add" data-pwfor="${esc(u.id)}">Passwort ändern</button>`}</div>`;
+  }
+  h += `<form class="form" id="newacc"><h2>Neues Konto</h2>
+    <div class="eye">Die Person loggt sich danach mit diesem Benutzernamen und Passwort ein.</div>
+    <label for="nu">Benutzername</label><input id="nu" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="z. B. alex" required>
+    <label for="np">Passwort (mindestens 8 Zeichen)</label><input id="np" type="text" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <button class="btn" type="submit" style="margin:16px 0 0" ${busy ? 'disabled' : ''}>${busy ? 'Wird erstellt …' : 'Konto erstellen'}</button>
+    ${teamErr ? `<div class="err">${esc(teamErr)}</div>` : ''}</form>`;
+  return h;
+}
+async function adminCall(body) {        // Server-Funktion „admin-users“
+  const {data: res, error} = await sb.functions.invoke('admin-users', {body});
+  if (error) { let m = error.message; try { m = (await error.context.json()).error || m } catch(e) {} throw new Error(m) }
+  if (res && res.error) throw new Error(res.error);
+  return res;
+}
+async function createAccount(user, pw) {
+  user = user.trim(); teamErr = ''; newAcc = null;
+  if (!/^[A-Za-z0-9._-]{2,30}$/.test(user)) { teamErr = 'Benutzername: 2–30 Zeichen, nur Buchstaben ohne Umlaute, Zahlen, Punkt oder Strich.'; render(); return }
+  if (pw.length < 8) { teamErr = 'Das Passwort braucht mindestens 8 Zeichen.'; render(); return }
+  const name = user.charAt(0).toUpperCase() + user.slice(1);
+  if (!CLOUD) {
+    if (team.profiles.some(p => p.name.toLowerCase() === user.toLowerCase())) { teamErr = 'Benutzername ist schon vergeben.'; render(); return }
+    team.profiles.push({id: 'demo-' + user.toLowerCase(), name, is_admin: false, active_plan: null}); saveLocal();
+  } else {
+    busy = true; render();
+    try { await adminCall({action: 'create', username: user, password: pw}) }
+    catch (e) { busy = false; teamErr = navigator.onLine ? e.message : 'Dafür brauchst du Internet.'; render(); return }
+    busy = false; await sync();
+  }
+  newAcc = {name, user: user.toLowerCase(), pw}; render(); window.scrollTo(0, 0);
+}
+
+/* ================= Rendern ================= */
+const app = document.getElementById('app');
+const TABS = ['heute', 'verlauf', 'gewicht', 'plaene', 'team'];
+function render() {
+  const nav = document.querySelector('nav');
+  if (!me) { nav.hidden = true; app.innerHTML = renderLogin(); return }
+  nav.hidden = false;
+  const top = `<div class="top"><span id="sync" class="sync ${syncState}">${syncText()}</span>
+    <button class="mebtn" id="t-profil" aria-label="Mein Profil"><b>${esc(me.name)}</b>${avatarHTML(me, 38)}</button></div>`;
+  if (tab === 'team' && !me.admin) tab = 'heute';
+  document.getElementById('t-team').hidden = !me.admin;
+  if (ready && (!data.details || editDetails)) { app.innerHTML = top + renderSetup(); nav.hidden = !editDetails; return }
+  app.innerHTML = top + (tab === 'heute' ? renderHeute() : tab === 'verlauf' ? renderVerlauf() : tab === 'team' ? renderTeam() : tab === 'gewicht' ? renderGewicht() : tab === 'profil' ? renderProfil() : renderPlaene());
+  for (const t of TABS) document.getElementById('t-'+t).className = tab === t ? 'on' : '';
+  document.getElementById('t-profil').classList.toggle('on', tab === 'profil');
+}
+
+let tt;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(tt); tt = setTimeout(() => el.hidden = true, 3500);
+}
+const parseW = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n };
+function readDraft() {
+  const g = id => document.getElementById(id);
+  if (!g('ptext')) return;
+  draft = {name: g('pname').value.trim(), weeks: parseInt(g('pweeks').value, 10) || 0, text: g('ptext').value};
+}
+
+/* ================= Eingaben ================= */
+app.addEventListener('submit', e => {
+  e.preventDefault();
+  if (e.target.id === 'login' && !busy) doLogin(document.getElementById('lu').value, document.getElementById('lp').value);
+  if (e.target.id === 'setup') saveSetup();
+  if (e.target.id === 'newacc' && !busy) createAccount(document.getElementById('nu').value, document.getElementById('np').value);
+});
+
+app.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.closest('#login, #newacc')) return;
+  if (b.dataset.goal) { const cur = setupGoal !== null ? setupGoal : (data.details && data.details.goal) || ''; setupGoal = cur === b.dataset.goal ? '' : b.dataset.goal;
+    document.querySelectorAll('[data-goal]').forEach(x => x.classList.toggle('on', x.dataset.goal === setupGoal)); return }
+  if (b.closest('#setup') && b.type === 'submit') return;
+  if (b.id === 'setupcancel') { editDetails = false; setupGoal = null; render(); return }
+  if (b.dataset.open) { openSess = b.dataset.open; render(); window.scrollTo(0, 0); return }
+  if (b.id === 'back') { openSess = null; render(); window.scrollTo(0, 0); return }
+  if (b.id === 't-profil') { logoutArmed = false; editW = false; tab = 'profil'; render(); window.scrollTo(0, 0); return }
+  if (b.dataset.emo) { setAvatar('emoji:' + b.dataset.emo); toast('Avatar gespeichert.'); return }
+  if (b.id === 'avclear') { setAvatar(null); toast('Profilbild entfernt.'); return }
+  if (b.id === 'editdet') { editDetails = true; render(); window.scrollTo(0, 0); return }
+
+  if (b.dataset.push) {                       // Admin verteilt einen Plan
+    if (pushArmed !== b.dataset.push) { pushArmed = b.dataset.push; render(); return }
+    const [plan_id, user_id] = b.dataset.push.split('|'); pushArmed = null;
+    const who = team.profiles.find(u => u.id === user_id).name;
+    if (CLOUD) {
+      sb.from('plan_access').insert({plan_id, user_id}).then(({error}) => {
+        if (error && !/duplicate/i.test(error.message)) { toast(navigator.onLine ? 'Verteilen fehlgeschlagen: ' + error.message : 'Zum Verteilen brauchst du Internet.'); render(); return }
+        team.access.push({plan_id, user_id}); saveLocal(); render(); toast(`Plan an ${who} geschickt. 📨`);
+      });
+    } else { team.access.push({plan_id, user_id}); saveLocal(); render(); toast(`Plan an ${who} geschickt. 📨`) }
+    return;
+  }
+  if (b.id === 'wsave') {
+    const kg = parseW(document.getElementById('wkg').value), dEl = document.getElementById('wdate');
+    const date = dEl && dEl.value ? dEl.value : today();
+    if (kg === null || kg < 25 || kg > 350) { document.getElementById('wkg').focus(); toast('Bitte dein Gewicht in kg eintragen, z. B. 82,4.'); return }
+    if (date > today()) { toast('Das Datum liegt in der Zukunft.'); return }
+    const had = data.weights.some(x => x.date === date);
+    setWeight(date, kg); editW = false; render();
+    toast(`${fmtKg(kg)} am ${fmtDate(date)} ${had ? 'geändert' : 'gespeichert'}. ⚖️`); return;
+  }
+  if (b.id === 'wedit') { editW = true; render(); document.getElementById('wkg').focus(); return }
+  if (b.dataset.wdel) { delWeight(b.dataset.wdel); render(); toast('Eintrag gelöscht.'); return }
+  if (b.dataset.wr !== undefined) { wRange = +b.dataset.wr; render(); return }
+  if (b.dataset.pwfor) { pwFor = b.dataset.pwfor; render(); document.getElementById('npw').focus(); return }
+  if (b.dataset.setpw) {
+    const pw = document.getElementById('npw').value, who = team.profiles.find(u => u.id === b.dataset.setpw).name;
+    if (pw.length < 8) { toast('Mindestens 8 Zeichen.'); return }
+    if (!CLOUD) { pwFor = null; render(); toast(`Neues Passwort für ${who} gesetzt (Vorschau).`); return }
+    b.disabled = true;
+    adminCall({action: 'password', user_id: b.dataset.setpw, password: pw})
+      .then(() => { pwFor = null; render(); toast(`Neues Passwort für ${who} gesetzt.`) })
+      .catch(err => { b.disabled = false; toast(navigator.onLine ? err.message : 'Dafür brauchst du Internet.') });
+    return;
+  }
+
+  if (b.id === 'logout') {
+    if (CLOUD && (data.dirty.s.length || data.dirty.p.length || data.dirty.prof || data.dirty.w.length || data.dirty.wdel.length || data.dirty.det || data.dirty.av)) { toast('Erst online gehen – es gibt noch nicht gesicherte Daten.'); sync(); return }
+    if (!logoutArmed) { logoutArmed = true; render(); return }
+    doLogout(); return;
+  }
+  if (b.dataset.act) {
+    const S = data.sessions, open = S[S.length-1];
+    if (open && !open.done) {
+      if (hasSets(open)) { toast('Schließ erst das laufende Training ab, dann kannst du den Plan wechseln.'); return }
+      S.pop(); data.dirty.s = data.dirty.s.filter(i => i !== open.id); data.dirty.del.push(open.id);
+    }
+    data.active = b.dataset.act; data.dirty.prof = true;
+    const own = team.profiles.find(p => p.id === me.id); if (own) own.active_plan = data.active; extra = {}; finishArmed = false; commit();
+    toast(`„${planById(data.active).name}“ ist jetzt aktiv.`);
+    tab = 'heute'; render(); window.scrollTo(0,0); return;
+  }
+  if (b.id === 'pcheck') {
+    readDraft();
+    const r = parsePlan(draft.text);
+    if (!draft.weeks && r.weeks) draft.weeks = r.weeks;
+    if (!Object.keys(r.days).length) { preview = null; parseErr = 'Keine Trainingstage erkannt. Jeder Tag muss mit „Tag 1 – …“ beginnen und Übungen wie „Übung: 3 × 10–15“ enthalten.' }
+    else { preview = {weeks: draft.weeks || 4, days: r.days}; parseErr = '' }
+    render(); return;
+  }
+  if (b.id === 'psave') {
+    if (!me.admin) return;
+    readDraft();
+    if (!draft.name) { toast('Gib dem Plan noch einen Namen.'); document.getElementById('pname').focus(); return }
+    const p = {id: 'p' + Date.now().toString(36), name: draft.name, weeks: Math.max(1, draft.weeks || 4), added: today(), days: preview.days};
+    plans.push(p); data.dirty.p.push(p.id);
+    if (!CLOUD) team.access.push({plan_id: p.id, user_id: me.id});
+    commit();
+    toast(`„${draft.name}“ gespeichert. Aktivieren kannst du ihn, wann du willst.`);
+    draft = {name:'', weeks:4, text:''}; preview = null; render(); return;
+  }
+
+  const cur = current(); if (!cur) return;
+  const D = planById(cur.plan).days[cur.day];
+  if (b.dataset.ok !== undefined) {
+    const i = +b.dataset.ok, k = +b.dataset.k, name = D.ex[i][0];
+    const wEl = document.getElementById('w'+i+'_'+k), rEl = document.getElementById('r'+i+'_'+k);
+    let w = parseW(wEl.value), assumed = false;
+    if (w === null) { w = parseW(wEl.placeholder); assumed = w !== null && w !== 0 }
+    if (w === null) w = isBW(name) ? 0 : null;
+    const r = parseInt(rEl.value, 10);
+    if (!(r > 0)) { rEl.focus(); toast('Bitte Wiederholungen eintragen.'); return }
+    if (w === null) { wEl.focus(); toast('Bitte Gewicht eintragen.'); return }
+    const c = ensure(cur);
+    (c.ex[name] = c.ex[name] || []).push({w, r});
+    if (extra[name] && c.ex[name].length > planned(D.ex[i], c.week)) extra[name]--;
+    finishArmed = false; commit(c); render();
+    toast(`${name}: Satz ${c.ex[name].length} – ${num(w)} kg × ${r}` + (assumed ? ' (Gewicht vom letzten Mal)' : ''));
+  } else if (b.dataset.del !== undefined) {
+    const name = D.ex[+b.dataset.del][0];
+    cur.ex[name].splice(+b.dataset.k, 1); commit(cur); render(); toast('Satz gelöscht.');
+  } else if (b.dataset.add !== undefined) {
+    const name = D.ex[+b.dataset.add][0];
+    extra[name] = (extra[name] || 0) + 1; render();
+  } else if (b.id === 'finish') {
+    if (!finishArmed) { finishArmed = true; render(); return }
+    const t = stats([cur]);
+    cur.done = true; finishArmed = false; extra = {}; commit(cur);
+    toast(`Training #${pad3(cur.nr)} geschafft: ${t.sets} Sätze, ${t.reps} Reps, ${num(t.vol)} kg. Stark! 💪`);
+    render(); window.scrollTo(0, 0);
+  }
+});
+
+app.addEventListener('change', e => {
+  const el = e.target;
+  if (el.id === 'avfile') {
+    const f = el.files[0]; if (!f) return;
+    photoToAvatar(f).then(v => { setAvatar(v); toast('Profilbild gespeichert.') }).catch(() => toast('Dieses Bild konnte nicht gelesen werden.'));
+    return;
+  }
+  if (el.id === 'pfile') {
+    const f = el.files[0]; if (!f) return;
+    f.text().then(txt => {
+      readDraft();
+      draft.text = txt;
+      if (!draft.name) draft.name = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+      preview = null; parseErr = ''; render();
+    });
+    return;
+  }
+  if (el.dataset.f === undefined) return;
+  const cur = current(), D = planById(cur.plan).days[cur.day];
+  const name = D.ex[+el.dataset.e][0], t = cur.ex[name][+el.dataset.k];
+  if (el.dataset.f === 'w') { const w = parseW(el.value); if (w !== null) t.w = w }
+  else { const r = parseInt(el.value, 10); if (r > 0) t.r = r }
+  commit(cur); render(); toast('Korrigiert.');
+});
+app.addEventListener('input', e => { if (['ptext','pname','pweeks'].includes(e.target.id)) readDraft() });
+
+for (const t of TABS)
+  document.getElementById('t-'+t).onclick = () => { readDraft(); editW = false; openSess = null; logoutArmed = false; pushArmed = null; pwFor = null; if (t !== 'team') newAcc = null; teamErr = ''; tab = t; render(); window.scrollTo(0,0) };
+
+window.addEventListener('online', () => sync());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync() });
+
+/* ================= Start ================= */
+(async () => {
+  if (CLOUD) {
+    const {data: {session}} = await sb.auth.getSession();
+    sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && me) { me = null; data = null; render() } });
+    if (session) { setMe(session.user.id, nameOf(session.user.email)); loadUser(); render(); sync(); return }
+  } else {
+    const n = ls.get(KEY + ':demo-me');
+    if (n) { setMe('demo-' + n, nameOf(n)); loadUser() }
+  }
+  render();
+})();
+}
+</script>
+</body>
+</html>
