@@ -120,6 +120,37 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);out
 .file input{display:none}
 .err{color:#ff8a70;font-size:14px;margin-top:10px}
 .push{margin-top:10px}
+.ptip{display:block;width:100%;text-align:left;background:#14161b;border-radius:10px;padding:8px 10px;margin:-4px 0 10px;font-size:14px;color:var(--mute);line-height:1.4}
+.ptip.up{color:var(--ink);border:1px solid var(--ok);font-weight:500}
+.ptip small{display:block;color:var(--ok);font-size:12px;margin-top:2px}
+.daynav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px}
+.daynav h1{margin:4px 0 0;text-align:center}
+.dn{height:44px;border-radius:12px;background:var(--card);font-size:24px;color:var(--ink)}
+.dn:disabled{opacity:.25}
+.ncards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.ncard{background:var(--card);border-radius:16px;padding:12px 14px}
+.ncard .big{font-size:34px;margin:2px 0}
+.ncard .bar{height:8px;margin-top:8px}
+.water{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px}
+.wh{display:flex;justify-content:space-between;align-items:flex-start}
+.water .big{font-size:32px}.water .big small{font-size:18px;color:var(--mute)}
+.glasses{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+.glasses span{width:16px;height:22px;border-radius:3px 3px 6px 6px;border:2px solid #3b6fa0}
+.glasses span.on{background:#5ab0ff;border-color:#5ab0ff}
+.wbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 48px;gap:6px}
+.wbtns button{min-height:52px;border-radius:12px;background:#1d3550;color:#cfe6ff;font-weight:600;font-size:15px;line-height:1.15}
+.wbtns button small{display:block;font-weight:400;font-size:12px;opacity:.8}
+.wbtns .minus{background:var(--line);color:var(--ink);font-size:22px}
+.meal{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.mh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.mh h3{font-size:22px}.mh span{color:var(--mute);font-size:14px}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto 36px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.mrow:first-of-type{margin-top:6px}
+.mrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute)}
+.mrow b{font-weight:600}.mrow .del{height:36px}
+.madd{margin-top:8px}.madd input{text-align:left}
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;margin-top:8px}
+.mgrid input{text-align:center}
 .hlist{background:var(--card);border-radius:16px;overflow:hidden;margin-bottom:24px}
 .hrow{display:grid;grid-template-columns:56px minmax(0,1fr) 20px;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;padding:12px 14px;border-top:1px solid var(--line);min-height:64px}
 .hrow:first-child{border-top:0}
@@ -187,9 +218,10 @@ nav button.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--acc)}
 <nav hidden>
   <button id="t-heute" class="on">Heute</button>
   <button id="t-verlauf">Verlauf</button>
+  <button id="t-essen">Essen</button>
   <button id="t-gewicht">Gewicht</button>
   <button id="t-plaene">Pläne</button>
-  <button id="t-team" hidden>Team</button>
+
 </nav>
 <div id="toast" class="toast" hidden></div>
 
@@ -282,6 +314,8 @@ function loadUser() {
   data.dirty = data.dirty || {s: [], p: [], del: [], prof: false};
   data.dirty.w = data.dirty.w || []; data.dirty.wdel = data.dirty.wdel || [];
   data.weights = data.weights || [];
+  data.food = data.food || {};                 // {'2026-12-12': {meals:{fr:[],mi:[],ab:[],sn:[]}, water: 1.5}}
+  data.dirty.f = data.dirty.f || [];
   if (data.details === undefined) data.details = null;   // Größe, Geburtsdatum, Ziel
   applyProfile();
   ready = !CLOUD || team.profiles.length > 0;
@@ -306,8 +340,8 @@ async function sync() {
   if (syncing) { again = true; return }
   syncing = true; setSync('sync');
   const d = data.dirty;
-  const pushP = d.p, pushS = d.s, pushDel = d.del, pushProf = d.prof, pushW = d.w, pushWdel = d.wdel, pushDet = d.det, pushAv = d.av;
-  d.p = []; d.s = []; d.del = []; d.prof = false; d.w = []; d.wdel = []; d.det = false; d.av = false;
+  const pushP = d.p, pushS = d.s, pushDel = d.del, pushProf = d.prof, pushW = d.w, pushWdel = d.wdel, pushDet = d.det, pushAv = d.av, pushF = d.f;
+  d.p = []; d.s = []; d.del = []; d.prof = false; d.w = []; d.wdel = []; d.det = false; d.av = false; d.f = [];
   try {
     const chk = r => { if (r.error) throw r.error; return r };
     if (pushP.length) chk(await sb.from('plans').upsert(plans.filter(p => pushP.includes(p.id)).map(planRow), {onConflict: 'id', ignoreDuplicates: true}));
@@ -316,20 +350,24 @@ async function sync() {
     if (pushProf) chk(await sb.from('profiles').update({active_plan: data.active}).eq('id', me.id));
     if (pushAv) chk(await sb.from('profiles').update({avatar: me.avatar || null}).eq('id', me.id));
     if (pushDet && data.details) chk(await sb.from('user_details').upsert({user_id: me.id, ...data.details, updated_at: new Date().toISOString()}, {onConflict: 'user_id'}));
+    if (pushF.length) chk(await sb.from('nutrition').upsert(pushF.filter(dt => data.food[dt])
+      .map(dt => ({user_id: me.id, date: dt, meals: data.food[dt].meals, water: data.food[dt].water, updated_at: new Date().toISOString()})), {onConflict: 'user_id,date'}));
     if (pushWdel.length) chk(await sb.from('weights').delete().eq('user_id', me.id).in('date', pushWdel));
     if (pushW.length) chk(await sb.from('weights').upsert(data.weights.filter(x => pushW.includes(x.date))
       .map(x => ({user_id: me.id, date: x.date, kg: x.kg, updated_at: new Date().toISOString()})), {onConflict: 'user_id,date'}));
 
-    const [P, S, PR, AC, WG, DT] = await Promise.all([
+    const [P, S, PR, AC, WG, DT, NU] = await Promise.all([
       sb.from('plans').select('id,name,weeks,added,days').order('added').order('created_at'),
       sb.from('sessions').select('*').eq('user_id', me.id).order('nr'),
       sb.from('profiles').select('id,name,is_admin,active_plan,avatar').order('name'),
       sb.from('plan_access').select('plan_id,user_id'),
       sb.from('weights').select('date,kg').eq('user_id', me.id).order('date'),
-      sb.from('user_details').select('height_cm,birthdate,goal,target_kg').eq('user_id', me.id)
+      sb.from('user_details').select('height_cm,birthdate,goal,target_kg,kcal_goal,protein_goal,water_goal').eq('user_id', me.id),
+      sb.from('nutrition').select('date,meals,water').eq('user_id', me.id).gte('date', addDays(today(), -60))
     ]).then(a => a.map(chk));
+    for (const x of NU.data) if (!d.f.includes(x.date)) data.food[x.date] = {meals: {...EMPTY_MEALS(), ...(x.meals || {})}, water: +x.water || 0};
     if (!d.det && DT.data[0]) data.details = DT.data[0];
-    const before = JSON.stringify([plans, data.sessions, data.active, team, me, data.weights, data.details]);
+    const before = JSON.stringify([plans, data.sessions, data.active, team, me, data.weights, data.details, data.food]);
     const keepW = data.weights.filter(x => d.w.includes(x.date));
     data.weights = [...WG.data.map(x => ({date: x.date, kg: +x.kg})).filter(x => !keepW.some(k => k.date === x.date) && !d.wdel.includes(x.date)), ...keepW]
       .sort((a, b) => a.date < b.date ? -1 : 1);
@@ -343,16 +381,16 @@ async function sync() {
     data.sessions = [...remote.filter(x => !keep.some(k => k.id === x.id) && !d.del.includes(x.id)), ...keep].sort((a, b) => a.nr - b.nr);
     if (!d.prof && own && own.active_plan) data.active = own.active_plan;
     saveLocal();
-    const changed = before !== JSON.stringify([plans, data.sessions, data.active, team, me, data.weights, data.details]);
+    const changed = before !== JSON.stringify([plans, data.sessions, data.active, team, me, data.weights, data.details, data.food]);
     const wasReady = ready; ready = true;
-    setSync(d.p.length || d.s.length || d.del.length || d.prof || d.w.length || d.wdel.length || d.det || d.av ? 'sync' : 'ok');
+    setSync(d.p.length || d.s.length || d.del.length || d.prof || d.w.length || d.wdel.length || d.det || d.av || d.f.length ? 'sync' : 'ok');
     const typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
     if ((changed || !wasReady) && !typing) render();
   } catch (e) {
     // nicht Gesendetes wieder vormerken
     d.p = [...new Set([...pushP, ...d.p])]; d.s = [...new Set([...pushS, ...d.s])];
     d.del = [...new Set([...pushDel, ...d.del])]; d.prof = d.prof || pushProf;
-    d.w = [...new Set([...pushW, ...d.w])]; d.wdel = [...new Set([...pushWdel, ...d.wdel])]; d.det = d.det || pushDet; d.av = d.av || pushAv;
+    d.w = [...new Set([...pushW, ...d.w])]; d.wdel = [...new Set([...pushWdel, ...d.wdel])]; d.det = d.det || pushDet; d.av = d.av || pushAv; d.f = [...new Set([...pushF, ...d.f])];
     saveLocal();
     if (e && /JWT|token|auth/i.test(e.message || '')) { toast('Bitte neu einloggen.'); }
     setSync(navigator.onLine ? 'err' : 'offline');
@@ -444,6 +482,86 @@ const statRow = st => `<div class="stats">
     <div class="stat"><div class="big">${st.reps}</div><small>Reps</small></div>
     <div class="stat"><div class="big">${num(st.vol,0)}</div><small>kg Vol.</small></div>
   </div>`;
+
+/* ================= Essen & Wasser ================= */
+const MEALS = [['fr', 'Frühstück', '🍳'], ['mi', 'Mittag', '🍝'], ['ab', 'Abend', '🍲'], ['sn', 'Snacks', '🍎']];
+const EMPTY_MEALS = () => ({fr: [], mi: [], ab: [], sn: []});
+let foodDay = null, foodOpen = null, editGoals = false;
+const addDays = (iso, n) => { const d = new Date(iso + 'T12:00'); d.setDate(d.getDate() + n); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()) };
+const dayFood = dt => data.food[dt] || {meals: EMPTY_MEALS(), water: 0};
+function saveFood(dt, f) { data.food[dt] = f; if (!data.dirty.f.includes(dt)) data.dirty.f.push(dt); commit() }
+function foodGoals() {                   // eigene Ziele, sonst Faustregeln aus dem Körpergewicht
+  const g = data.details || {}, w = data.weights.length ? data.weights[data.weights.length-1].kg : null;
+  return {kcal: g.kcal_goal || null,
+    prot: g.protein_goal || (w ? Math.round(w * 2) : null), protAuto: !g.protein_goal,
+    water: g.water_goal ? +g.water_goal : (w ? Math.max(2, Math.round(w * 0.035 * 2) / 2) : 2.5), waterAuto: !g.water_goal};
+}
+const sumMeal = a => a.reduce((s, x) => ({k: s.k + (x.k || 0), p: s.p + (x.p || 0)}), {k: 0, p: 0});
+const dayLabel = dt => { const t = today(); if (dt === t) return 'Heute'; if (dt === addDays(t, -1)) return 'Gestern';
+  const d = new Date(dt + 'T12:00'); return WD[d.getDay()] + ', ' + fmtDate(dt).slice(0, 6) };
+const lit = l => num(l, 2).replace(/,?0+$/, m => m.startsWith(',') ? '' : m) + ' L';
+function renderEssen() {
+  const dt = foodDay || today(), f = dayFood(dt), g = foodGoals();
+  const tot = MEALS.reduce((s, [k]) => { const m = sumMeal(f.meals[k] || []); return {k: s.k + m.k, p: s.p + m.p} }, {k: 0, p: 0});
+  const pct = (a, b) => b ? Math.min(100, a / b * 100) : 0;
+  let h = `<section class="hero"><div class="eye">Ernährung</div>
+    <div class="daynav"><button class="dn" data-fday="-1" aria-label="Tag zurück">‹</button><h1>${dayLabel(dt)}</h1>
+    <button class="dn" data-fday="1" aria-label="Tag vor" ${dt >= today() ? 'disabled' : ''}>›</button></div></section>
+    <div class="ncards">
+      <div class="ncard"><div class="eye">Kalorien</div><div class="big">${num(tot.k, 0)}</div>
+        <div class="eye">${g.kcal ? 'von ' + num(g.kcal, 0) + ' kcal' : 'kcal · kein Ziel'}</div>${g.kcal ? `<div class="bar"><i style="width:${pct(tot.k, g.kcal)}%"></i></div>` : ''}</div>
+      <div class="ncard"><div class="eye">Protein</div><div class="big">${num(tot.p, 0)} g</div>
+        <div class="eye">${g.prot ? 'von ' + g.prot + ' g' : 'kein Ziel'}</div>${g.prot ? `<div class="bar"><i style="width:${pct(tot.p, g.prot)}%;background:var(--ok)"></i></div>` : ''}</div>
+    </div>`;
+  const glasses = Math.round(g.water / 0.25), filled = Math.round(f.water / 0.25);
+  h += `<div class="water"><div class="wh"><div><div class="eye">💧 Wasser</div><div class="big">${lit(f.water)} <small>/ ${lit(g.water)}</small></div></div>
+      ${f.water >= g.water ? '<span class="chip d">Ziel erreicht</span>' : ''}</div>
+    <div class="glasses" aria-hidden="true">${Array.from({length: Math.max(glasses, filled)}, (_, i) => `<span class="${i < filled ? 'on' : ''}"></span>`).join('')}</div>
+    <div class="wbtns"><button data-water="0.25">+ Glas<small>0,25 L</small></button><button data-water="0.5">+ Flasche<small>0,5 L</small></button>
+      <button data-water="1">+ 1 L<small>große Flasche</small></button><button data-water="-0.25" class="minus" aria-label="0,25 Liter abziehen">−</button></div></div>`;
+  for (const [k, label, ico] of MEALS) {
+    const list = f.meals[k] || [], s = sumMeal(list);
+    h += `<div class="meal"><div class="mh"><h3>${ico} ${label}</h3><span>${list.length ? num(s.k, 0) + ' kcal · ' + num(s.p, 0) + ' g' : ''}</span></div>`;
+    h += list.map((x, i) => `<div class="mrow"><span>${x.n ? esc(x.n) : 'Eintrag'}</span><b>${num(x.k || 0, 0)} kcal</b><b>${num(x.p || 0, 0)} g</b>
+      <button class="del" data-mdel="${k}|${i}" aria-label="Eintrag löschen">✕</button></div>`).join('');
+    h += foodOpen === k ? `<div class="madd"><input id="fn" placeholder="Was? (freiwillig)" autocomplete="off">
+        <div class="mgrid"><input id="fk" inputmode="numeric" placeholder="kcal"><input id="fp" inputmode="decimal" placeholder="Protein g">
+        <button class="ok" data-madd="${k}" aria-label="Eintrag speichern">✓</button></div></div>`
+      : `<button class="add" data-mopen="${k}">+ Eintrag</button>`;
+    h += `</div>`;
+  }
+  h += editGoals ? `<div class="form"><h2>Tagesziele</h2>
+      <label for="gk">Kalorien (kcal)</label><input id="gk" inputmode="numeric" value="${g.kcal || ''}" placeholder="z. B. 2800">
+      <label for="gp">Protein (g)</label><input id="gp" inputmode="numeric" value="${data.details && data.details.protein_goal || ''}" placeholder="${g.prot ? 'Vorschlag: ' + g.prot : 'z. B. 160'}">
+      <label for="gw">Wasser (Liter)</label><input id="gw" inputmode="decimal" value="${data.details && data.details.water_goal ? num(data.details.water_goal, 1) : ''}" placeholder="Vorschlag: ${num(g.water, 1)}">
+      <p class="note" style="margin:10px 0 0">Leer lassen = Vorschlag aus deinem Körpergewicht (Protein 2 g pro kg, Wasser ca. 35 ml pro kg).</p>
+      <button class="btn" id="gsave" style="margin:14px 0 0">Ziele speichern</button></div>`
+    : `<div class="form"><div class="eye">Tagesziele</div>
+      <div class="kv"><span>Kalorien</span><b>${g.kcal ? num(g.kcal, 0) + ' kcal' : '–'}</b></div>
+      <div class="kv"><span>Protein</span><b>${g.prot ? g.prot + ' g' + (g.protAuto ? ' <small>(Vorschlag)</small>' : '') : '–'}</b></div>
+      <div class="kv"><span>Wasser</span><b>${lit(g.water)}${g.waterAuto ? ' <small>(Vorschlag)</small>' : ''}</b></div>
+      <button class="btn sec" id="gedit" style="margin:12px 0 0;height:46px;font-size:15px">Ziele ändern</button></div>`;
+  return h;
+}
+
+/* ================= Steigerungs-Tipp ================= */
+function repRange(rr) {
+  const m = String(rr).match(/(\d+)\s*[–-]\s*(\d+)/);
+  if (m) return [+m[1], +m[2]];
+  const n = parseInt(rr, 10); return [n, n];
+}
+// Doppelte Progression: erst Wiederholungen bis zum oberen Ende des Zielbereichs, dann Gewicht hoch
+function progressTip(name, rr, cur) {
+  const lp = lastPerf(name, cur.nr); if (!lp) return null;
+  const sets = lp.ex[name], top = Math.max(...sets.map(s => s.w)), at = sets.filter(s => s.w === top);
+  const [, hi] = repRange(rr); if (!hi) return null;
+  if (isBW(name)) return at.every(s => s.r >= hi) ? {up: true, text: `Letztes Mal alle Sätze ≥ ${hi} Wdh. – Zeit für Zusatzgewicht oder eine schwerere Variante.`} : null;
+  if (at.every(s => s.r >= hi)) {
+    const nw = Math.round((top + (top < 10 ? 1 : 2.5)) * 10) / 10;
+    return {up: true, w: nw, text: `Letztes Mal ${at.length === sets.length ? 'alle Sätze' : 'alle ' + num(top) + '-kg-Sätze'} mit ${hi}+ Wdh. → heute ${num(nw)} kg probieren`};
+  }
+  return {up: false, text: `Bleib bei ${num(top)} kg – Ziel: ${hi} Wdh. in jedem Satz, dann geht’s hoch.`};
+}
 
 /* ================= Körpergewicht ================= */
 let editW = false, wRange = 30;
@@ -615,6 +733,9 @@ function renderProfil() {
       <div class="kv"><span>Ziel</span><b>${d && d.goal ? GOALS.find(g => g[0] === d.goal)[1] : '–'}</b></div>
       <div class="kv"><span>Zielgewicht</span><b>${d && d.target_kg ? fmtKg(d.target_kg) : '–'}</b></div>
       <button class="btn sec" id="editdet" style="margin:14px 0 0;height:46px;font-size:15px">Daten ändern</button></div>
+    ${me.admin ? `<div class="form"><div class="eye">Admin</div><h2>Team verwalten</h2>
+      <div class="eye" style="margin-top:4px">Konten anlegen, Passwörter ändern, Übersicht.</div>
+      <button class="btn" id="openteam" style="margin:14px 0 0;height:46px;font-size:15px">Team öffnen</button></div>` : ''}
     <div class="form"><div class="eye">${CLOUD ? 'Deine Trainings, dein Gewicht und deine Daten sieht nur du.' : 'Vorschau: Daten nur auf diesem Gerät.'}</div>
       <button class="btn sec" id="logout" style="margin:14px 0 0">${logoutArmed ? 'Sicher? Nochmal tippen' : 'Abmelden'}</button></div>`;
   return h;
@@ -695,6 +816,9 @@ function renderHeute() {
     h += `<div class="ex ${sets.length >= n ? 'done' : ''}">
       <div class="exh"><h3>${esc(name)}</h3><span class="soll">${n} × ${esc(rr)}</span></div>
       <div class="last">${lp ? 'Letztes Mal (' + fmtDate(lp.date) + '): ' + setsText(lp.ex[name], bw) : 'Noch keine frühere Leistung'}</div>
+      ${(() => { const t = sets.length < n ? progressTip(name, rr, cur) : null; return !t ? '' : t.w
+        ? `<button class="ptip up" data-tipw="${t.w}" data-tipi="${i}">💡 ${esc(t.text)}<small>Antippen, um ${num(t.w)} kg einzutragen</small></button>`
+        : `<div class="ptip">${t.up ? '💡' : '🎯'} ${esc(t.text)}</div>` })()}
       <div class="lab"><span></span><span>${bw ? 'Zusatz kg' : 'kg'}</span><span></span><span>Reps</span><span></span></div>`;
     for (let k = 0; k < total; k++) {
       const t = sets[k];
@@ -857,7 +981,7 @@ function renderPlaene() {
 
 /* ================= Team (nur Admin) ================= */
 function renderTeam() {
-  let h = `<section class="hero"><div class="eye">Nur für dich als Admin</div><h1>Team</h1></section>`;
+  let h = `<button class="back" data-goprof="1">‹ Profil</button><section class="hero"><div class="eye">Nur für dich als Admin</div><h1>Team</h1></section>`;
   if (newAcc) h += `<div class="banner">Konto für <b>${esc(newAcc.name)}</b> ist fertig. Schick ihm/ihr:<br>Benutzername: <b>${esc(newAcc.user)}</b><br>Passwort: <b>${esc(newAcc.pw)}</b><br><span class="eye">Danach unter Pläne einen Plan an ${esc(newAcc.name)} verteilen.</span></div>`;
   for (const u of team.profiles) {
     const ap = planById(u.active_plan) || plans.find(p => team.access.some(a => a.plan_id === p.id && a.user_id === u.id));
@@ -901,7 +1025,7 @@ async function createAccount(user, pw) {
 
 /* ================= Rendern ================= */
 const app = document.getElementById('app');
-const TABS = ['heute', 'verlauf', 'gewicht', 'plaene', 'team'];
+const TABS = ['heute', 'verlauf', 'essen', 'gewicht', 'plaene'];
 function render() {
   const nav = document.querySelector('nav');
   if (!me) { nav.hidden = true; app.innerHTML = renderLogin(); return }
@@ -909,11 +1033,10 @@ function render() {
   const top = `<div class="top"><span id="sync" class="sync st-${syncState}">${syncText()}</span>
     <button class="mebtn" id="t-profil" aria-label="Mein Profil"><b>${esc(me.name)}</b>${avatarHTML(me, 38)}</button></div>`;
   if (tab === 'team' && !me.admin) tab = 'heute';
-  document.getElementById('t-team').hidden = !me.admin;
   if (ready && (!data.details || editDetails)) { app.innerHTML = top + renderSetup(); nav.hidden = !editDetails; return }
-  app.innerHTML = top + (tab === 'heute' ? renderHeute() : tab === 'verlauf' ? renderVerlauf() : tab === 'team' ? renderTeam() : tab === 'gewicht' ? renderGewicht() : tab === 'profil' ? renderProfil() : renderPlaene());
+  app.innerHTML = top + (tab === 'heute' ? renderHeute() : tab === 'verlauf' ? renderVerlauf() : tab === 'team' ? renderTeam() : tab === 'gewicht' ? renderGewicht() : tab === 'essen' ? renderEssen() : tab === 'profil' ? renderProfil() : renderPlaene());
   for (const t of TABS) document.getElementById('t-'+t).className = tab === t ? 'on' : '';
-  document.getElementById('t-profil').classList.toggle('on', tab === 'profil');
+  document.getElementById('t-profil').classList.toggle('on', tab === 'profil' || tab === 'team');
 }
 
 let tt;
@@ -943,8 +1066,40 @@ app.addEventListener('click', e => {
     document.querySelectorAll('[data-goal]').forEach(x => x.classList.toggle('on', x.dataset.goal === setupGoal)); return }
   if (b.closest('#setup') && b.type === 'submit') return;
   if (b.id === 'setupcancel') { editDetails = false; setupGoal = null; render(); return }
+  if (b.dataset.fday) { const dt = addDays(foodDay || today(), +b.dataset.fday); if (dt <= today()) { foodDay = dt === today() ? null : dt; foodOpen = null; render() } return }
+  if (b.dataset.water) {
+    const dt = foodDay || today(), f = dayFood(dt), v = Math.max(0, Math.round((f.water + +b.dataset.water) * 100) / 100);
+    saveFood(dt, {...f, water: v}); render(); if (+b.dataset.water > 0) toast(`💧 ${lit(v)} getrunken`); return;
+  }
+  if (b.dataset.mopen) { foodOpen = b.dataset.mopen; render(); document.getElementById('fk').focus(); return }
+  if (b.dataset.madd) {
+    const k = parseInt(document.getElementById('fk').value, 10), pr = parseW(document.getElementById('fp').value), n = document.getElementById('fn').value.trim().slice(0, 40);
+    if (!(k >= 0 && k <= 5000) && !(pr > 0)) { toast('Bitte Kalorien und/oder Protein eintragen.'); document.getElementById('fk').focus(); return }
+    const dt = foodDay || today(), f = dayFood(dt), meals = {...EMPTY_MEALS(), ...f.meals};
+    meals[b.dataset.madd] = [...(meals[b.dataset.madd] || []), {n, k: k >= 0 ? k : 0, p: pr > 0 ? Math.round(pr * 10) / 10 : 0}];
+    saveFood(dt, {...f, meals}); foodOpen = null; render(); toast('Eingetragen.'); return;
+  }
+  if (b.dataset.mdel) {
+    const [k, i] = b.dataset.mdel.split('|'), dt = foodDay || today(), f = dayFood(dt), meals = {...EMPTY_MEALS(), ...f.meals};
+    meals[k] = meals[k].filter((_, j) => j !== +i); saveFood(dt, {...f, meals}); render(); toast('Eintrag gelöscht.'); return;
+  }
+  if (b.id === 'gedit') { editGoals = true; render(); return }
+  if (b.id === 'gsave') {
+    const v = id => document.getElementById(id).value.trim();
+    const kc = v('gk') ? parseInt(v('gk'), 10) : null, pg = v('gp') ? parseInt(v('gp'), 10) : null, wg = v('gw') ? parseW(v('gw')) : null;
+    if ((kc !== null && !(kc >= 800 && kc <= 8000)) || (pg !== null && !(pg >= 20 && pg <= 500)) || (wg !== null && !(wg >= 0.5 && wg <= 8))) { toast('Ein Wert sieht nicht richtig aus.'); return }
+    data.details = {...(data.details || {}), kcal_goal: kc, protein_goal: pg, water_goal: wg}; data.dirty.det = true; commit();
+    editGoals = false; render(); toast('Ziele gespeichert.'); return;
+  }
+  if (b.dataset.tipw) {                    // Vorschlag in alle offenen Sätze der Übung eintragen
+    const i = b.dataset.tipi; let n = 0;
+    document.querySelectorAll(`input[id^="w${i}_"]`).forEach(el => { if (!el.value) { el.value = num(+b.dataset.tipw, 2); n++ } });
+    toast(n ? `${num(+b.dataset.tipw)} kg eingetragen – viel Erfolg! 💪` : 'Die Felder sind schon ausgefüllt.'); return;
+  }
   if (b.dataset.open) { openSess = b.dataset.open; render(); window.scrollTo(0, 0); return }
   if (b.id === 'back') { openSess = null; render(); window.scrollTo(0, 0); return }
+  if (b.dataset.goprof) { tab = 'profil'; render(); window.scrollTo(0, 0); return }
+  if (b.id === 'openteam') { tab = 'team'; newAcc = null; teamErr = ''; render(); window.scrollTo(0, 0); return }
   if (b.id === 't-profil') { logoutArmed = false; editW = false; tab = 'profil'; render(); window.scrollTo(0, 0); return }
   if (b.dataset.emo) { setAvatar('emoji:' + b.dataset.emo); toast('Avatar gespeichert.'); return }
   if (b.id === 'avclear') { setAvatar(null); toast('Profilbild entfernt.'); return }
@@ -987,7 +1142,7 @@ app.addEventListener('click', e => {
   }
 
   if (b.id === 'logout') {
-    if (CLOUD && (data.dirty.s.length || data.dirty.p.length || data.dirty.prof || data.dirty.w.length || data.dirty.wdel.length || data.dirty.det || data.dirty.av)) { toast('Erst online gehen – es gibt noch nicht gesicherte Daten.'); sync(); return }
+    if (CLOUD && (data.dirty.s.length || data.dirty.p.length || data.dirty.prof || data.dirty.w.length || data.dirty.wdel.length || data.dirty.det || data.dirty.av || data.dirty.f.length)) { toast('Erst online gehen – es gibt noch nicht gesicherte Daten.'); sync(); return }
     if (!logoutArmed) { logoutArmed = true; render(); return }
     doLogout(); return;
   }
@@ -1080,7 +1235,7 @@ app.addEventListener('change', e => {
 app.addEventListener('input', e => { if (['ptext','pname','pweeks'].includes(e.target.id)) readDraft() });
 
 for (const t of TABS)
-  document.getElementById('t-'+t).onclick = () => { readDraft(); editW = false; openSess = null; logoutArmed = false; pushArmed = null; pwFor = null; if (t !== 'team') newAcc = null; teamErr = ''; tab = t; render(); window.scrollTo(0,0) };
+  document.getElementById('t-'+t).onclick = () => { readDraft(); editW = false; openSess = null; foodOpen = null; editGoals = false; logoutArmed = false; pushArmed = null; pwFor = null; if (t !== 'team') newAcc = null; teamErr = ''; tab = t; render(); window.scrollTo(0,0) };
 
 window.addEventListener('online', () => sync());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync() });
