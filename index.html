@@ -34,9 +34,9 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);out
 .top b{font-weight:600;color:var(--acc)}
 .sync{color:var(--mute);display:flex;align-items:center;gap:6px}
 .sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute)}
-.sync.ok::before{background:var(--ok)}
-.sync.sync::before{background:#f5c451}
-.sync.offline::before,.sync.err::before{background:#ff8a70}
+.sync.st-ok::before{background:var(--ok)}
+.sync.st-sync::before{background:#f5c451}
+.sync.st-offline::before,.sync.st-err::before{background:#ff8a70}
 .hero{padding:14px 0 14px}
 .eye{color:var(--mute);font-size:14px}
 .hero h1{font-size:46px;margin:4px 0 14px}
@@ -292,7 +292,7 @@ let syncing = false, again = false, syncTimer;
 function setSync(st) {
   syncState = st;
   const el = document.getElementById('sync');
-  if (el) { el.className = 'sync ' + st; el.textContent = syncText() }
+  if (el) { el.className = 'sync st-' + st; el.textContent = syncText() }
 }
 const syncText = () => ({ok:'Gesichert', sync:'Synchronisiere …', offline:'Offline – wird nachgeholt', err:'Nicht gesichert – neuer Versuch folgt', demo:'Vorschau'})[syncState];
 function later() { clearTimeout(syncTimer); syncTimer = setTimeout(sync, 800) }
@@ -906,7 +906,7 @@ function render() {
   const nav = document.querySelector('nav');
   if (!me) { nav.hidden = true; app.innerHTML = renderLogin(); return }
   nav.hidden = false;
-  const top = `<div class="top"><span id="sync" class="sync ${syncState}">${syncText()}</span>
+  const top = `<div class="top"><span id="sync" class="sync st-${syncState}">${syncText()}</span>
     <button class="mebtn" id="t-profil" aria-label="Mein Profil"><b>${esc(me.name)}</b>${avatarHTML(me, 38)}</button></div>`;
   if (tab === 'team' && !me.admin) tab = 'heute';
   document.getElementById('t-team').hidden = !me.admin;
