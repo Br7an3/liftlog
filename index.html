@@ -574,7 +574,7 @@ function progressTip(name, rr, cur) {
 /* ================= Pflicht-Wiegen ab 9 Uhr ================= */
 const WEIGH_HOUR = 9;
 let gateShown = false;
-const weighDue = () => ready && data && data.details && new Date().getHours() >= WEIGH_HOUR && !data.weights.some(x => x.date === today());
+const weighDue = () => ready && data && data.details && new Date().getHours() >= WEIGH_HOUR && data.skipW !== today() && !data.weights.some(x => x.date === today());
 function renderWeighGate() {
   const last = data.weights[data.weights.length-1];
   return `<section class="gate"><div class="gico">⚖️</div>
@@ -582,7 +582,8 @@ function renderWeighGate() {
     <p class="eye">Bevor es weitergeht: Trag dein Gewicht von heute ein.${last ? ' Zuletzt: <b>' + fmtKg(last.kg) + '</b> am ' + fmtDate(last.date).slice(0, 6) + '.' : ''}</p>
     <div class="grow"><input id="wkg" inputmode="decimal" placeholder="${last ? num(last.kg, 1) : 'kg'}" aria-label="Körpergewicht heute in kg" autofocus><span>kg</span></div>
     <button class="btn" id="wsave">Speichern</button>
-    <p class="note">Tipp: am besten morgens nach dem Aufstehen und vor dem Frühstück wiegen.</p></section>`;
+    <button class="btn sec" id="wskip" style="margin:0 0 14px">Heute überspringen</button>
+    <p class="note">Tipp: am besten morgens nach dem Aufstehen und vor dem Frühstück wiegen. Nachtragen geht jederzeit unter „Gewicht“.</p></section>`;
 }
 
 /* ================= Körpergewicht ================= */
@@ -1150,6 +1151,7 @@ app.addEventListener('click', e => {
     setWeight(date, kg); editW = false; render();
     toast(`${fmtKg(kg)} am ${fmtDate(date)} ${had ? 'geändert' : 'gespeichert'}. ⚖️`); return;
   }
+  if (b.id === 'wskip') { data.skipW = today(); saveLocal(); render(); window.scrollTo(0, 0); return }
   if (b.id === 'wedit') { editW = true; render(); document.getElementById('wkg').focus(); return }
   if (b.dataset.wdel) { delWeight(b.dataset.wdel); render(); toast('Eintrag gelöscht.'); return }
   if (b.dataset.wr !== undefined) { wRange = +b.dataset.wr; render(); return }
