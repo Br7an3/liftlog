@@ -1031,8 +1031,8 @@ async function adminCall(body) {        // Server-Funktion „admin-users“
 }
 async function createAccount(user, pw) {
   user = user.trim(); teamErr = ''; newAcc = null;
-  if (!/^[A-Za-z0-9._-]{2,30}$/.test(user)) { teamErr = 'Benutzername: 2–30 Zeichen, nur Buchstaben ohne Umlaute, Zahlen, Punkt oder Strich.'; render(); return }
-  if (pw.length < 8) { teamErr = 'Das Passwort braucht mindestens 8 Zeichen.'; render(); return }
+  if (!/^[A-Za-z0-9._-]{2,30}$/.test(user)) { teamErr = 'Benutzername: 2–30 Zeichen, nur Buchstaben ohne Umlaute, Zahlen, Punkt oder Strich.'; render(); toast(teamErr); return }
+  if (pw.length < 8) { teamErr = 'Das Passwort braucht mindestens 8 Zeichen.'; render(); toast(teamErr); return }
   const name = user.charAt(0).toUpperCase() + user.slice(1);
   if (!CLOUD) {
     if (team.profiles.some(p => p.name.toLowerCase() === user.toLowerCase())) { teamErr = 'Benutzername ist schon vergeben.'; render(); return }
@@ -1040,7 +1040,8 @@ async function createAccount(user, pw) {
   } else {
     busy = true; render();
     try { await adminCall({action: 'create', username: user, password: pw}) }
-    catch (e) { busy = false; teamErr = navigator.onLine ? e.message : 'Dafür brauchst du Internet.'; render(); return }
+    catch (e) { busy = false; teamErr = 'Fehler: ' + (navigator.onLine ? e.message : 'Dafür brauchst du Internet.'); render(); toast(teamErr);
+      const er = document.querySelector('#newacc .err'); if (er) er.scrollIntoView({block: 'center'}); return }
     busy = false; await sync();
   }
   newAcc = {name, user: user.toLowerCase(), pw}; render(); window.scrollTo(0, 0);
