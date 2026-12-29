@@ -77,6 +77,15 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);out
 .lab{display:grid;grid-template-columns:28px minmax(0,1fr) 14px minmax(0,1fr) 44px;gap:8px;font-size:13px;color:var(--mute);text-align:center}
 .ok{height:44px;border-radius:10px;background:var(--acc);color:#fff;font-size:20px;font-weight:700}
 .del{height:44px;border-radius:10px;background:transparent;color:var(--mute);font-size:18px}
+.row.wu input{height:40px;font-size:16px;opacity:.85}
+.row.wu .n{font-size:13px;font-weight:600;color:#e0a13a}
+.row.wu.logged .n{color:var(--ok)}
+.row.wu .ok{height:40px;background:var(--line);color:var(--ink)}
+.row.wu .del{height:40px}
+.sect{font-size:13px;font-weight:600;color:var(--mute);margin-top:12px}
+.sect.w{color:#e0a13a;margin-top:4px}
+.srow.wu span+span{text-align:right}
+.adds{display:flex;justify-content:space-between;gap:12px}
 .add{margin-top:10px;background:transparent;color:var(--mute);font-size:14px;padding:8px 0}
 .finish,.btn{width:100%;height:54px;border-radius:14px;background:var(--acc);color:#fff;font-weight:600;font-size:17px;margin:8px 0 24px}
 .finish:disabled,.btn:disabled{opacity:.35}
@@ -276,7 +285,7 @@ let team = {profiles: [], access: []}; // Profile (Admin sieht alle) + wer welch
 let plans = [];     // gemeinsam
 let data = null;    // {sessions, active, dirty:{s:[], p:[], del:[], prof:false}}
 let ready = false, syncState = CLOUD ? 'sync' : 'demo';
-let tab = 'heute', extra = {}, finishArmed = false, logoutArmed = false, pushArmed = null, pwFor = null, newAcc = null, teamErr = '';
+let tab = 'heute', extra = {}, extraWu = {}, finishArmed = false, logoutArmed = false, pushArmed = null, pwFor = null, newAcc = null, teamErr = '';
 let draft = {name:'', weeks:4, text:''}, preview = null, parseErr = '', loginErr = '', busy = false;
 
 const ls = {
@@ -431,6 +440,24 @@ const totalOf = p => p.weeks * dayKeys(p).length;
 const planned = (item, week) => typeof item[1] === 'object' ? Math.min(item[1].a + week - 1, item[1].b) : item[1];
 const setsLabel = item => typeof item[1] === 'object' ? (item[1].a === item[1].b ? item[1].a : item[1].a + '–' + item[1].b + '*') : item[1];
 const hasSets = x => Object.values(x.ex).some(a => a.length);
+/* Aufwärmsätze liegen im Training unter ex._wu = {Übung: [{w, r}]}. Sie zählen nicht in Volumen, Satzzahl oder Steigerungs-Tipp.
+   Im Plan steht die Anzahl an vierter Stelle der Übung: [Name, Sätze, Wdh., Aufwärmsätze] */
+const wuPlanned = item => item[3] || 0;
+const wuSets = (x, name) => (x.ex._wu && x.ex._wu[name]) || [];
+const hasWu = x => Object.values(x.ex._wu || {}).some(a => a.length);
+// Anteil vom Arbeitsgewicht und Wiederholungen, je nach Anzahl der Aufwärmsätze
+const WU = {1: [[.6, '6–10']], 2: [[.5, '6–10'], [.7, '4–6']], 3: [[.45, '6–10'], [.65, '4–6'], [.85, '3–4']], 4: [[.45, '6–10'], [.6, '4–6'], [.75, '3–5'], [.85, '2–4']]};
+function wuHint(name, cur, k, total) {
+  const step = (WU[Math.min(Math.max(total, 1), 4)] || [])[Math.min(k, 3)] || [.85, '2–4'];
+  if (isBW(name)) return {w: 0, r: step[1]};
+  const lp = lastPerf(name, cur.nr), work = (cur.ex[name] || []).length ? cur.ex[name] : lp ? lp.ex[name] : [];
+  if (work.length) { const t = Math.max(...work.map(x => x.w)) * step[0]; return {w: t < 10 ? Math.round(t) : Math.round(t / 2.5) * 2.5, r: step[1]} }
+  for (let i = data.sessions.length-1; i >= 0; i--) {
+    const x = data.sessions[i], a = x.nr < cur.nr ? wuSets(x, name) : [];
+    if (a.length) return {w: a[Math.min(k, a.length-1)].w, r: step[1]};
+  }
+  return {w: '', r: step[1]};
+}
 const countIn = id => data.sessions.filter(x => x.plan === id && x.done).length;
 
 function current() {
@@ -836,6 +863,7 @@ function renderHeute() {
     const sets = cur.ex[name] || [];
     const total = Math.max(n + (extra[name]||0), sets.length);
     const lp = lastPerf(name, cur.nr);
+    const wu = wuSets(cur, name), wuTotal = Math.max(wuPlanned(it) + (extraWu[name]||0), wu.length);
     h += `<div class="ex ${sets.length >= n ? 'done' : ''}">
       <div class="exh"><h3>${esc(name)}</h3><span class="soll">${n} × ${esc(rr)}</span></div>
       <div class="last">${lp ? 'Letztes Mal (' + fmtDate(lp.date) + '): ' + setsText(lp.ex[name], bw) : 'Noch keine frühere Leistung'}</div>
@@ -843,6 +871,25 @@ function renderHeute() {
         ? `<button class="ptip up" data-tipw="${t.w}" data-tipi="${i}">💡 ${esc(t.text)}<small>Antippen, um ${num(t.w)} kg einzutragen</small></button>`
         : `<div class="ptip">${t.up ? '💡' : '🎯'} ${esc(t.text)}</div>` })()}
       <div class="lab"><span></span><span>${bw ? 'Zusatz kg' : 'kg'}</span><span></span><span>Reps</span><span></span></div>`;
+    if (wuTotal) h += `<div class="sect w">Aufwärmen · ${wu.length} / ${wuTotal}</div>`;
+    for (let k = 0; k < wuTotal; k++) {
+      const t = wu[k];
+      if (t) {
+        h += `<div class="row wu logged"><span class="n">✓</span>
+          <input inputmode="decimal" value="${num(t.w,2)}" data-e="${i}" data-k="${k}" data-f="w" data-wu="1" aria-label="Aufwärmsatz ${k+1} kg">
+          <span class="x">×</span>
+          <input inputmode="numeric" value="${t.r}" data-e="${i}" data-k="${k}" data-f="r" data-wu="1" aria-label="Aufwärmsatz ${k+1} Wiederholungen">
+          <button class="del" data-del="${i}" data-k="${k}" data-wu="1" aria-label="Aufwärmsatz löschen">✕</button></div>`;
+      } else {
+        const wh = wuHint(name, cur, k, wuTotal);
+        h += `<div class="row wu"><span class="n">A${k+1}</span>
+          <input inputmode="decimal" id="uw${i}_${k}" placeholder="${wh.w !== '' ? num(wh.w,2) : 'kg'}" aria-label="Aufwärmsatz ${k+1} kg">
+          <span class="x">×</span>
+          <input inputmode="numeric" id="ur${i}_${k}" placeholder="${wh.r}" aria-label="Aufwärmsatz ${k+1} Wiederholungen">
+          <button class="ok" data-ok="${i}" data-k="${k}" data-wu="1" aria-label="Aufwärmsatz speichern">✓</button></div>`;
+      }
+    }
+    if (wuTotal) h += `<div class="sect">Arbeitssätze</div>`;
     for (let k = 0; k < total; k++) {
       const t = sets[k];
       if (t) {
@@ -860,7 +907,7 @@ function renderHeute() {
           <button class="ok" data-ok="${i}" data-k="${k}" aria-label="Satz speichern">✓</button></div>`;
       }
     }
-    h += `<button class="add" data-add="${i}">+ Extra-Satz</button></div>`;
+    h += `<div class="adds"><button class="add" data-add="${i}">+ Extra-Satz</button><button class="add" data-add="${i}" data-wu="1">+ Aufwärmsatz</button></div></div>`;
   });
 
   if (D.ex.some(it => isBW(it[0])))
@@ -897,13 +944,15 @@ function renderVerlauf() {
 function renderSessDetail(x) {
   const p = planById(x.plan), t = stats([x]), d = new Date(x.date + 'T12:00');
   const order = p && p.days[x.day] ? p.days[x.day].ex.map(e => e[0]) : [];
-  const names = [...order.filter(n => x.ex[n] && x.ex[n].length), ...Object.keys(x.ex).filter(n => x.ex[n].length && !order.includes(n))];
+  const has = n => n !== '_wu' && ((x.ex[n] && x.ex[n].length) || wuSets(x, n).length);
+  const names = [...order.filter(has), ...new Set([...Object.keys(x.ex), ...Object.keys(x.ex._wu || {})].filter(n => has(n) && !order.includes(n)))];
   let h = `<button class="back" id="back">‹ Verlauf</button>
     <section class="hero"><div class="eye">Training #${pad3(x.nr)} · Woche ${x.week}, Tag ${x.day}${p ? ' · ' + esc(p.name) : ''}</div>
     <h1>${esc(sessTitle(x))}</h1><div class="eye">${WD[d.getDay()]}, ${fmtDate(x.date)}${x.done ? '' : ' · läuft noch'}</div></section>`;
   for (const n of names) {
     const bw = isBW(n);
-    h += `<div class="ex"><h3 style="margin-bottom:6px">${esc(n)}</h3>` + x.ex[n].map((s, i) =>
+    h += `<div class="ex"><h3 style="margin-bottom:6px">${esc(n)}</h3>` + wuSets(x, n).map((s, i) =>
+      `<div class="srow wu"><span>Aufwärmen ${i+1}</span><span>${bw ? (s.w ? '+' + num(s.w) + ' kg' : 'Körpergewicht') : num(s.w) + ' kg'}</span><span>${s.r} Wdh.</span></div>`).join('') + (x.ex[n] || []).map((s, i) =>
       `<div class="srow"><span>Satz ${i+1}</span><b>${bw ? (s.w ? '+' + num(s.w) + ' kg' : 'Körpergewicht') : num(s.w) + ' kg'}</b><b>${s.r} Wdh.</b></div>`).join('') + `</div>`;
   }
   h += `<div class="vol"><div class="eye">Volumen gesamt</div><div class="big">${num(t.vol, 0)} kg</div>
@@ -919,7 +968,7 @@ function parsePlan(text) {
     const l = raw.trim();
     if (!l) { t += ' '; continue }
     const isHead = /^Tag\s*\d+\s*[–—:-]/i.test(l);
-    const isEx = /^[-•*]?\s*[A-Za-zÄÖÜäöü][^:]{1,60}:\s*\d/.test(l);
+    const isEx = /^(?:[-•*]\s*\d|[-•*]?\s*[A-Za-zÄÖÜäöü])[^:]{1,60}:\s*\d/.test(l);   // mit Strich davor darf der Name mit einer Zahl beginnen (45° …)
     const prevDone = /\d\s*$/.test(t.trim()) || afterHead;
     t += (isHead || (isEx && prevDone) ? ' - ' : ' ') + l.replace(/^[-•*]\s*/, '');
     afterHead = isHead && !/:\s*\d/.test(l);
@@ -938,10 +987,10 @@ function parsePlan(text) {
     const title = parts.shift().replace(/\(.*?\)/g, '').replace(/[-–\s]+$/,'').trim();
     const ex = [];
     for (const p of parts) {
-      const mm = p.match(/^(.+?):\s*(\d+)(?:\s*[–-]\s*(\d+))?\s*(\*?)\s*[×xX]\s*(\d+(?:\s*[–-]\s*\d+)?)/);
+      const mm = p.match(/^(.+?):\s*(?:(?:\d+\s*[–-]\s*)?(\d+)\s*(?:Aufwärms[äa]tze?|Aufwärmen|AW)\s*\+\s*)?(\d+)(?:\s*[–-]\s*(\d+))?\s*(\*?)\s*[×xX]\s*(\d+(?:\s*[–-]\s*\d+)?)/);
       if (!mm) continue;
-      const a = +mm[2], b = mm[3] ? +mm[3] : a;
-      ex.push([mm[1].replace(/^[-–•\s]+/, '').trim(), a === b && !mm[4] ? a : R(a, b), mm[5].replace(/\s*[–-]\s*/, '–')]);
+      const wu = Math.min(+mm[2] || 0, 9), a = +mm[3], b = mm[4] ? +mm[4] : a;   // „1–2 Aufwärmsätze“ → 2
+      ex.push([mm[1].replace(/^[-–•\s]+/, '').trim(), a === b && !mm[5] ? a : R(a, b), mm[6].replace(/\s*[–-]\s*/, '–'), ...(wu ? [wu] : [])]);
     }
     const n = +m[1];
     if (ex.length && !days[n]) days[n] = {t: title.length > 40 || !title ? 'Tag ' + n : title, ex};
@@ -953,7 +1002,7 @@ function dayList(p) {
   let h = '';
   for (const d of dayKeys(p)) {
     h += `<div class="day"><b>Tag ${d} – ${esc(p.days[d].t)}</b>`;
-    for (const it of p.days[d].ex) h += `<div>${esc(it[0])}<span>${setsLabel(it)} × ${esc(it[2])}</span></div>`;
+    for (const it of p.days[d].ex) h += `<div>${esc(it[0])}<span>${wuPlanned(it) ? `${wuPlanned(it)} Aufw. + ` : ''}${setsLabel(it)} × ${esc(it[2])}</span></div>`;
     h += `</div>`;
   }
   return h;
@@ -987,7 +1036,7 @@ function renderPlaene() {
   else if (!me.admin) h += `<p class="eye">Noch kein Plan für dich da. ${esc(adminName())} kann dir einen schicken.</p>`;
   if (me.admin) {
   h += `<div class="form"><h2>Neuen Plan hinzufügen</h2>
-    <div class="eye">Plan als Text einfügen oder eine .txt-Datei wählen. Jeder Tag beginnt mit „Tag 1 – Name“, jede Übung so: „Übung: 3 × 10–15“. Steigende Sätze wie „2–4* × 8–10“ gehen auch.</div>
+    <div class="eye">Plan als Text einfügen oder eine .txt-Datei wählen. Jeder Tag beginnt mit „Tag 1 – Name“, jede Übung so: „Übung: 3 × 10–15“. Steigende Sätze wie „2–4* × 8–10“ gehen auch. Mit Aufwärmsätzen: „Übung: 2 Aufwärmsätze + 3 × 8–10“.</div>
     <label class="file">📄 Textdatei auswählen<input type="file" id="pfile" accept=".txt,text/plain"></label>
     <label for="ptext">Plan-Text</label>
     <textarea id="ptext" placeholder="Tag 1 – Arme&#10;- Preacher Curl: 3 × 8–10&#10;- Pressdown: 3 × 10–12&#10;&#10;Tag 2 – Beine&#10;- Leg Press: 4 × 10–15">${esc(draft.text)}</textarea>
@@ -1176,11 +1225,11 @@ app.addEventListener('click', e => {
   if (b.dataset.act) {
     const S = data.sessions, open = S[S.length-1];
     if (open && !open.done) {
-      if (hasSets(open)) { toast('Schließ erst das laufende Training ab, dann kannst du den Plan wechseln.'); return }
+      if (hasSets(open) || hasWu(open)) { toast('Schließ erst das laufende Training ab, dann kannst du den Plan wechseln.'); return }
       S.pop(); data.dirty.s = data.dirty.s.filter(i => i !== open.id); data.dirty.del.push(open.id);
     }
     data.active = b.dataset.act; data.dirty.prof = true;
-    const own = team.profiles.find(p => p.id === me.id); if (own) own.active_plan = data.active; extra = {}; finishArmed = false; commit();
+    const own = team.profiles.find(p => p.id === me.id); if (own) own.active_plan = data.active; extra = {}; extraWu = {}; finishArmed = false; commit();
     toast(`„${planById(data.active).name}“ ist jetzt aktiv.`);
     tab = 'heute'; render(); window.scrollTo(0,0); return;
   }
@@ -1207,8 +1256,8 @@ app.addEventListener('click', e => {
   const cur = current(); if (!cur) return;
   const D = planById(cur.plan).days[cur.day];
   if (b.dataset.ok !== undefined) {
-    const i = +b.dataset.ok, k = +b.dataset.k, name = D.ex[i][0];
-    const wEl = document.getElementById('w'+i+'_'+k), rEl = document.getElementById('r'+i+'_'+k);
+    const i = +b.dataset.ok, k = +b.dataset.k, name = D.ex[i][0], isWu = !!b.dataset.wu, pre = isWu ? 'u' : '';
+    const wEl = document.getElementById(pre+'w'+i+'_'+k), rEl = document.getElementById(pre+'r'+i+'_'+k);
     let w = parseW(wEl.value), assumed = false;
     if (w === null) { w = parseW(wEl.placeholder); assumed = w !== null && w !== 0 }
     if (w === null) w = isBW(name) ? 0 : null;
@@ -1216,20 +1265,28 @@ app.addEventListener('click', e => {
     if (!(r > 0)) { rEl.focus(); toast('Bitte Wiederholungen eintragen.'); return }
     if (w === null) { wEl.focus(); toast('Bitte Gewicht eintragen.'); return }
     const c = ensure(cur);
+    if (isWu) {
+      const all = c.ex._wu = c.ex._wu || {};
+      (all[name] = all[name] || []).push({w, r});
+      if (extraWu[name] && all[name].length > wuPlanned(D.ex[i])) extraWu[name]--;
+      finishArmed = false; commit(c); render();
+      toast(`${name}: Aufwärmsatz ${all[name].length} – ${num(w)} kg × ${r}`); return;
+    }
     (c.ex[name] = c.ex[name] || []).push({w, r});
     if (extra[name] && c.ex[name].length > planned(D.ex[i], c.week)) extra[name]--;
     finishArmed = false; commit(c); render();
     toast(`${name}: Satz ${c.ex[name].length} – ${num(w)} kg × ${r}` + (assumed ? ' (Gewicht vom letzten Mal)' : ''));
   } else if (b.dataset.del !== undefined) {
     const name = D.ex[+b.dataset.del][0];
-    cur.ex[name].splice(+b.dataset.k, 1); commit(cur); render(); toast('Satz gelöscht.');
+    (b.dataset.wu ? wuSets(cur, name) : cur.ex[name]).splice(+b.dataset.k, 1); commit(cur); render(); toast(b.dataset.wu ? 'Aufwärmsatz gelöscht.' : 'Satz gelöscht.');
   } else if (b.dataset.add !== undefined) {
     const name = D.ex[+b.dataset.add][0];
-    extra[name] = (extra[name] || 0) + 1; render();
+    const ext = b.dataset.wu ? extraWu : extra;
+    ext[name] = (ext[name] || 0) + 1; render();
   } else if (b.id === 'finish') {
     if (!finishArmed) { finishArmed = true; render(); return }
     const t = stats([cur]);
-    cur.done = true; finishArmed = false; extra = {}; commit(cur);
+    cur.done = true; finishArmed = false; extra = {}; extraWu = {}; commit(cur);
     toast(`Training #${pad3(cur.nr)} geschafft: ${t.sets} Sätze, ${t.reps} Reps, ${num(t.vol)} kg. Stark! 💪`);
     render(); window.scrollTo(0, 0);
   }
@@ -1254,7 +1311,7 @@ app.addEventListener('change', e => {
   }
   if (el.dataset.f === undefined) return;
   const cur = current(), D = planById(cur.plan).days[cur.day];
-  const name = D.ex[+el.dataset.e][0], t = cur.ex[name][+el.dataset.k];
+  const name = D.ex[+el.dataset.e][0], t = (el.dataset.wu ? wuSets(cur, name) : cur.ex[name])[+el.dataset.k];
   if (el.dataset.f === 'w') { const w = parseW(el.value); if (w !== null) t.w = w }
   else { const r = parseInt(el.value, 10); if (r > 0) t.r = r }
   commit(cur); render(); toast('Korrigiert.');
